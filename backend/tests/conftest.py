@@ -46,6 +46,14 @@ from aitp.seed import as_persona, reference_data  # noqa: E402
 from aitp.workflow import CONSUMERS  # noqa: E402
 
 
+def pytest_addoption(parser):
+    """A run with a language model costs money, so it happens only when these are given."""
+    parser.addoption("--assistant-model", help="score this model, for example anthropic:claude-sonnet-5-6")
+    parser.addoption("--assistant-runs", type=int, default=3, help="how often to run each case")
+    parser.addoption("--assistant-budget", type=Decimal, default=Decimal(20), help="stop at this many dollars")
+    parser.addoption("--assistant-report", help="write every score to this JSON file")
+
+
 @pytest.fixture(scope="session", autouse=True)
 def database():
     with psycopg.connect(ADMIN, autocommit=True) as c:

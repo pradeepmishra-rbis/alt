@@ -9,8 +9,8 @@ from sqlalchemy import select, text
 from aitp.contexts.assistant import extraction, knowledge
 from aitp.contexts.assistant import service as assistant
 from aitp.contexts.assistant.client import DirectTools, McpTools
-from aitp.contexts.assistant.gateway import Draft, OfflineModel
-from aitp.contexts.assistant.graph import Question, plan_for, unsupported
+from aitp.contexts.assistant.evidence import unsupported
+from aitp.contexts.assistant.graph import Question, plan_for
 from aitp.contexts.assistant.tools import TOOLS, call_tool
 from aitp.contexts.document import service as document
 from aitp.contexts.ledger import service as ledger
@@ -165,18 +165,6 @@ def test_unsupported_figures_are_caught():
     assert unsupported("SUB-10001 settled for $25,000.", evidence) == []
     assert unsupported("SUB-10001 settled for $26,000.", evidence) == ["$26,000"]
     assert unsupported("SUB-10002 settled.", evidence) == ["SUB-10002"]
-
-
-def test_invented_figures_from_a_model_are_removed(flow, monkeypatch):
-    class Inventive(OfflineModel):
-        def write(self, system, prompt, fallback):
-            return Draft(fallback + " The balance is $9,999,999.00.", "inventive")
-
-    monkeypatch.setattr(assistant, "get_model", lambda spent: Inventive())
-    reference = flow.get(flow.submit(flow.new_investor()))["reference"]
-    result = ask("marcus", f"What is the status of {reference}?")["result"]
-    assert "9,999,999" not in result["answer"]
-    assert result["removed_as_unsupported"] == 1
 
 
 def test_break_investigation_waits_for_a_person_and_changes_nothing(flow):

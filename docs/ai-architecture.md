@@ -2,44 +2,65 @@
 
 The assistant explains. It does not decide. Eligibility, approval, settlement and posting work the same with the assistant switched off.
 
-## Overview
+## Two routes to an answer
+
+| | With a language model | Without one |
+|---|---|---|
+| **Who chooses the checks** | The model, one step at a time | Fixed rules, from words in the question |
+| **Who reads documents** | The model, and code checks each quote | Patterns that look for labels |
+| **Who writes the answer** | The model, claim by claim with sources | Code, from the findings |
+| **Who decides what may be opened, what is proven, and what happens next** | Code and people | Code and people |
+| **Cost** | Up to $0.50 a question | None |
+
+The second route is the default. It also takes over when the model fails, and the answer says so.
 
 ```mermaid
 flowchart TB
     person([Signed-in person]) -->|question| api[API]
-    api --> graph1
-    subgraph graph1 [LangGraph]
+    api -->|a model is configured| lead
+    api -->|no model| fixed[Fixed route<br/>same specialists, chosen by rules]
+    subgraph loop [Investigation in LangGraph]
         direction TB
-        sup[Supervisor<br/>plans, may ask for a second round]
-        sup --> tr[Transaction]
-        sup --> el[Eligibility]
-        sup --> doc[Document]
-        sup --> rec[Reconciliation]
-        sup --> com[Compliance]
-        tr & el & doc & rec & com --> con[Consolidate]
-        con --> ver[Evidence check<br/>plain code]
-        ver --> rev{{Wait for a person}}
+        lead[Lead investigator<br/>language model] -->|asks for checks| gate[Case limits<br/>plain code]
+        gate --> team[Five specialists and<br/>read-only tools]
+        team -->|numbered sources| lead
+        lead -->|report| check[Evidence check<br/>plain code]
+        check --> rev{{Wait for a person}}
     end
-    tr & el & doc & rec & com -->|person's own token| mcp[MCP server<br/>16 read-only tools]
+    lead -.->|model fails| fixed
+    fixed --> check2[Evidence check] --> rev2{{Wait for a person}}
+    team & fixed -->|person's own token| mcp[MCP server<br/>16 read-only tools]
     mcp --> svc[Context services<br/>same permission checks as the API]
     svc --> pg[(PostgreSQL + pgvector)]
-    con --> gw[AI gateway]
-    gw --> off[Offline writer, the default]
-    gw -.-> host[Any provider LangChain supports]
+    lead --> gw[AI gateway<br/>cost, limits, any provider]
+    team -->|document reader| gw
 ```
 
 ## Agents
 
 | Agent | Job |
 |---|---|
-| Supervisor | Picks which specialists to ask, and may send a second round when a finding calls for it |
+| Supervisor | Leads the investigation: considers causes, chooses checks, writes the report |
 | Transaction | Where a transaction stands, why, and what comes next |
 | Eligibility | Explains the recorded decision. It never makes one |
 | Document | Reads agreements and sponsor letters. Finds missing fields and differences from the record |
 | Reconciliation | Compares five records and names the likely cause |
 | Compliance | Finds the policy that applies and quotes it |
 
-The supervisor and specialists are deterministic code, with no language model in their control flow. A language model, when configured, reads documents and rewrites the consolidated answer. That makes the demonstration repeatable and testable, and it limits what a model can get wrong. The cost is that unusual questions are understood less well than with a model-led planner.
+The specialists are the same in both routes. They are deterministic code, except that the document specialist uses a model to read. Recommendations come only from the specialists, so the lead cannot invent an action.
+
+## Limits on the lead
+
+| Limit | How code enforces it |
+|---|---|
+| Only this case | A reference or ID may be used only if the question or an earlier *record* names it. Names found in a document do not count. A refused call is logged |
+| Only the person's rights | The lead is offered the tools that the person's role allows, and each call carries that person's token |
+| No raw documents | The lead gets the fields and quotes that passed the check, never the text |
+| 8 turns, 12 checks, 90 seconds, $0.50 | At a limit the investigation stops and shows what it found, marked as incomplete |
+| Claims need sources | Each amount, percentage, date and reference must be in a source that the claim itself names. Otherwise the claim is removed and the answer says so |
+| Causes need proof | A cause is reported only if a specialist or a record shows it. Otherwise the answer says that the cause is not established |
+
+What this does not catch: a claim without figures that misreads its source, or an investigation that missed a check. That is why the answer is advice, its sources are shown, and a person decides.
 
 ## Retrieval
 
@@ -76,13 +97,13 @@ A quote proves that the document says something, not that it is true. A forged d
 
 | Risk | Control |
 |---|---|
-| Invented figures or records | Every amount, percentage, date and reference in an answer must appear in the evidence. A sentence that fails is removed, and the answer says so |
+| Invented figures or records | Every amount, percentage, date and reference must appear in the evidence, and for a model in the source that the claim names. What fails is removed, and the answer says so |
 | Seeing another investor's data | Tools run with the person's own token. Services check it, and row-level security checks again |
-| Instructions hidden in documents | Document text is data. It cannot select a tool, add a permission or reach the planner |
+| Instructions hidden in documents | The reader has no tools. Its output is checked, and only fields and quotes reach the lead. A document cannot add a record to the case. A short quote could still influence which check comes next |
 | Acting without approval | No tool can write. The graph pauses at a recommendation until a person accepts or rejects it, and acceptance only records that |
 | Advice taken for a decision | Every answer is labelled "Advice, not a system decision" |
 | Untraceable answers | Question, tools used, evidence, model name and review are stored and audited |
-| Provider failure or lock-in | One gateway interface. If a model fails, the offline text is used |
+| Provider failure or lock-in | One gateway interface. If a model fails, the fixed route answers |
 | Personal data sent to a provider | Tax ID and email are masked before any agent sees them. Names, account numbers and the rest of a document remain |
 
 Three things the assistant cannot do by construction: import the messaging module, use the ledger's database role, or call a write endpoint. The first is an import contract checked in CI.
@@ -100,9 +121,9 @@ AITP_LLM_MODEL=anthropic:claude-sonnet-5-6
 ANTHROPIC_API_KEY=...
 ```
 
-Claude Sonnet 5.6 is the suggested model. The job is small, one call per question to put verified findings into at most 120 words, so a mid-priced model fits. Any provider supported by LangChain's `init_chat_model` works once its package is added. The Anthropic package is included.
+Claude Sonnet 5.6 is the suggested model, because it is a mid-priced model made for work with tools. Whether a dearer one is worth its price here has not been measured. The [evaluation](evaluation.md) is ready to do that. Any provider supported by LangChain's `init_chat_model` works once its package is added. The Anthropic package is included.
 
-If a call fails, times out, is refused or is cut off, the offline text is used, and the record names the model that really wrote the answer.
+If a call fails, times out, is refused or is cut off, the fixed route answers. The record names who really wrote the answer.
 
 ### Cost and limits
 

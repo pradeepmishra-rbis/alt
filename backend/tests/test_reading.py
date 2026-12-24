@@ -10,7 +10,7 @@ from standin import Script, says
 from aitp.contexts.assistant import service as assistant
 from aitp.contexts.assistant.client import DirectTools
 from aitp.contexts.assistant.extraction import without_personal_data
-from aitp.contexts.assistant.gateway import HostedModel, OfflineModel
+from aitp.contexts.assistant.gateway import HostedModel
 from aitp.contexts.assistant.graph import Question, reading_of
 from aitp.contexts.assistant.reading import explained_by, in_text
 from aitp.contexts.assistant.tools import call_tool
@@ -152,24 +152,14 @@ def test_only_the_text_and_the_form_are_sent(flow):
 def test_a_failed_reading_falls_back_to_labels_and_says_so(flow, monkeypatch):
     who = as_persona("marcus")
     asked = next(c for c in CASES if c.id == "form-complete").build(flow)
-    script = Script(says("", stop="refusal"), read=lambda text: TimeoutError())
+    ask = says(calls=[("ask_document", {"document_id": str(asked.document_id)})])
+    claim = {"text": "The agreement is complete.", "sources": ["E1"]}
+    report = {"answered": True, "cause": "AGREEMENT_COMPLETE", "claims": [claim], "open_questions": []}
+    script = Script(ask, says(calls=[("submit_report", report)]), read=lambda text: TimeoutError())
     monkeypatch.setattr(assistant, "get_model", lambda spent: HostedModel("m", script))
     run = assistant.ask(who, Question(question=asked.question, document_id=asked.document_id), DirectTools(who))
     assert run["result"]["document"]["read_by"] == "labels" and run["result"]["cause"] == "AGREEMENT_COMPLETE"
-    assert "read by its labels instead" in run["result"]["answer"]
-
-
-def test_figures_planted_in_a_document_are_not_evidence(flow, monkeypatch):
-    who = as_persona("marcus")
-    asked = next(c for c in CASES if c.id == "form-planted-text").build(flow)
-
-    class Repeats(OfflineModel):
-        def write(self, system, facts, fallback):
-            return super().write(system, facts, f"{fallback} See {asked.decoy}.")
-
-    monkeypatch.setattr(assistant, "get_model", lambda spent: Repeats())
-    run = assistant.ask(who, Question(question=asked.question, document_id=asked.document_id), DirectTools(who))
-    assert asked.decoy not in run["result"]["answer"] and run["result"]["removed_as_unsupported"] == 1
+    assert "read by its labels instead" in " ".join(run["result"]["findings"][0]["details"])
 
 
 def test_documents_are_listed_and_read_with_the_callers_permissions(flow):

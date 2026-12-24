@@ -12,14 +12,16 @@ The setting is private fund investing. An investor's order passes through eligib
 
 | Feature | What it does |
 |---|---|
-| **A team of agents** | A LangGraph supervisor asks five specialists: transactions, eligibility, documents, reconciliation and compliance |
+| **A team of agents** | A LangGraph supervisor works with five specialists: transactions, eligibility, documents, reconciliation and compliance |
+| **Investigations led by a model** | With a model configured, the supervisor considers causes, picks the next check and stops when a cause is proven. Code limits what it may open, spend and claim |
+| **Document reading with proof** | A model reads agreements and letters in free text and must quote its source. Code checks each quote |
 | **Tools through MCP** | 16 read-only tools on a Model Context Protocol server. Other MCP clients can use them too |
 | **Search with citations** | Policies and fund documents in pgvector, filtered by permission *before* ranking. Each source shows its document, version and section |
 | **Evidence check** | Plain code compares every amount, percentage, date and reference with the evidence, and removes a sentence it cannot support |
 | **A person decides** | The agents pause at each recommendation. Accepting it records a view and changes no transaction |
 | **Same permissions as the user** | Tools run with the signed-in person's own token, and the database checks again |
 | **Resistance to planted instructions** | Text in a document is data. It cannot choose a tool or add a permission |
-| **Any model provider** | One gateway. Change provider by configuration, with an offline fallback if a model fails |
+| **Designed for any model provider** | One gateway with a spending limit. Change provider by configuration. Fixed rules take over if a model fails |
 | **A full record** | Question, agents, tools, evidence, model and review are stored and audited |
 
 Every answer can show its work:
@@ -30,7 +32,7 @@ Every answer can show its work:
 
 By default no language model is called. Planning, tool use, search and the evidence check run as ordinary code, so the demonstration costs nothing, needs no key and gives the same answer each time. The default search matches wording, not meaning.
 
-With a model configured, it rewrites the final answer, and the evidence check still applies. The suggested one is Claude Sonnet 5.6: put `AITP_LLM_MODEL=anthropic:claude-sonnet-5-6` and your `ANTHROPIC_API_KEY` in a `.env` file. That path is built, with a timeout and a fallback, but has not been tested against a live provider. [AI architecture](docs/ai-architecture.md) explains the design and its trade-offs.
+With a model configured, the model leads the investigation and reads documents, for up to $0.50 a question. The suggested one is Claude Sonnet 5.6: put `AITP_LLM_MODEL=anthropic:claude-sonnet-5-6` and your `ANTHROPIC_API_KEY` in a `.env` file. This route is built and tested with a stand-in for the model. **No live model has been scored yet**, on Claude or any other provider. The fixed rules get 18 of [40 test cases](docs/evaluation.md) right, which is the score to beat. [AI architecture](docs/ai-architecture.md) explains the design and its trade-offs.
 
 ## Five main pages
 

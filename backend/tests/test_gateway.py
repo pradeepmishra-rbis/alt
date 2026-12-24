@@ -14,9 +14,7 @@ from aitp.contexts.assistant import service as assistant
 from aitp.contexts.assistant.client import DirectTools
 from aitp.contexts.assistant.gateway import (
     DEAREST,
-    OFFLINE,
     PRICES,
-    Draft,
     HostedModel,
     LimitReached,
     ModelUnavailable,
@@ -46,17 +44,11 @@ class Colour(BaseModel):
 
 
 @pytest.mark.parametrize(
-    ("reply", "text", "writer"),
-    [
-        (says("Short answer."), "Short answer.", "hosted"),
-        (says("Half an ans", stop="max_tokens"), "offline text", OFFLINE),
-        (says("", stop="refusal"), "offline text", OFFLINE),
-        (says(""), "offline text", OFFLINE),
-        (TimeoutError("no answer"), "offline text", OFFLINE),
-    ],
+    "reply", [says("Half an ans", stop="max_tokens"), says("", stop="refusal"), TimeoutError("no answer")]
 )
-def test_a_hosted_model_is_credited_only_for_a_complete_answer(reply, text, writer):
-    assert HostedModel("hosted", Script(reply)).write("system", "facts", "offline text") == Draft(text, writer)
+def test_an_incomplete_reply_is_no_reply(reply):
+    with pytest.raises(ModelUnavailable):
+        HostedModel("hosted", Script(reply)).next_step([HumanMessage("go")], [])
 
 
 def test_cost_counts_cached_tokens_at_their_own_price():
@@ -106,13 +98,13 @@ def test_reading_returns_the_agreed_form_or_fails():
 def test_the_run_records_its_cost_and_the_daily_limit_switches_the_model_off(flow, monkeypatch):
     settings, who = get_settings(), as_persona("marcus")
     monkeypatch.setattr(settings, "llm_model", SONNET)
-    monkeypatch.setattr(
-        assistant, "get_model", lambda spent: HostedModel(SONNET, Script(says("Two people must approve.")))
-    )
+    report = {"answered": False, "cause": "NO_CAUSE_ASKED", "claims": [], "open_questions": ["Ask compliance."]}
+    script = Script(says(calls=[("submit_report", report)]))
+    monkeypatch.setattr(assistant, "get_model", lambda spent: HostedModel(SONNET, script))
     before = assistant.spent_today()
     run = assistant.ask(who, Question(question="How many approvals are needed?"), DirectTools(who))
     assert run["model"] == SONNET and run["cost_usd"] == Decimal("0.003")
-    assert [c["kind"] for c in run["model_calls"]] == ["write"]
+    assert [c["kind"] for c in run["model_calls"]] == ["next_step"]
     assert assistant.spent_today() == before + Decimal("0.003")
     with clock.shifted(timedelta(days=1)):
         assert assistant.spent_today() == 0
