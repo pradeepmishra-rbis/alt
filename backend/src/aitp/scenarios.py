@@ -203,6 +203,7 @@ class Story:
 
     def approve_and_instruct(self) -> None:
         self.reaches("APPROVAL_PENDING")
+        self.until("the approval request", lambda: self.detail()["approval"])
         tid = self.run.transaction_id
         self.tell("system", "Eligibility passed and cash reserved", "The ledger moved cash to a reserved balance.")
         self.people.call(

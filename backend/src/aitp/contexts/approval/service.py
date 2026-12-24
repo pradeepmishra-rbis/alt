@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from aitp.config import get_settings
 from aitp.contexts.approval.models import ApprovalDecision, ApprovalRequest, Delegation
 from aitp.platform import audit, clock
-from aitp.platform.errors import Conflict, DomainError, Forbidden, NotFound
+from aitp.platform.errors import Conflict, DomainError, Forbidden
 from aitp.platform.events import ApprovalOutcome, ApprovalRequested, Envelope, RequestApproval, emit
 from aitp.platform.messaging import Consumer
 from aitp.platform.security import Principal, Role
@@ -75,7 +75,8 @@ def decide(
         select(ApprovalRequest).where(ApprovalRequest.transaction_id == transaction_id).with_for_update()
     )
     if row is None:
-        raise NotFound("There is no approval request for this transaction")
+        # The request is opened by a message, so it can arrive just after the state changes.
+        raise Conflict("Approval has not been requested yet. Try again in a moment", code="approval_not_requested")
     if row.status != "OPEN":
         raise Conflict("This request was already decided")
     if not approve and not (reason or "").strip():

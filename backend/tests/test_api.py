@@ -58,6 +58,14 @@ def test_full_lifecycle_through_the_api(api, flow):
     assert board["kpis"]["settled_count"] >= 1 and 0 < board["kpis"]["stp_rate"] <= 1
 
 
+def test_a_decision_before_the_approval_request_exists_can_be_retried(api, flow):
+    path = f"/transactions/{create(api, flow.new_investor())['id']}/decision"
+    early = api("marcus", "POST", path, otp=True, json={"approve": True})
+    assert early.status_code == 409 and early.json()["code"] == "approval_not_requested"
+    unknown = f"/transactions/{uuid.uuid4()}/decision"
+    assert api("marcus", "POST", unknown, otp=True, json={"approve": True}).status_code == 404
+
+
 def test_state_cannot_be_set_directly(api, flow):
     row = create(api, flow.new_investor())
     path = f"/transactions/{row['id']}"

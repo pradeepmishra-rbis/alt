@@ -46,7 +46,7 @@ Run on December 24, 2026, in a Linux container with four processors, from empty 
 | Check | Result |
 |---|---|
 | `docker compose up --wait` with images already built | Everything healthy after 82 seconds, including loading 113 subscriptions |
-| Backend tests | 138 passed, 0 failed, 0 skipped, 23 seconds |
+| Backend tests | 139 passed, 0 failed, 0 skipped, 23 seconds |
 | Scenarios in the containers | 6 of 6 passed |
 | Browser tests against the containers | 6 of 6 passed, 22 seconds |
 | Web unit tests | 8 passed |

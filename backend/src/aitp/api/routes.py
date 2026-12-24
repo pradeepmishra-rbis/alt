@@ -292,6 +292,7 @@ def cancel(transaction_id: uuid.UUID, body: Reason, db: Db, principal: Anyone) -
     summary="Approve or reject. Needs a one-time code",
 )
 def decide(transaction_id: uuid.UUID, body: Decision, db: Db, principal: Staff) -> dict | None:
+    transaction.get(db, transaction_id)
     approval.decide(db, principal, transaction_id, body.approve, body.reason)
     return approval.get(db, transaction_id)
 
