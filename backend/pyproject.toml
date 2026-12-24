@@ -1,0 +1,36 @@
+[project]
+name = "aitp"
+version = "0.1.0"
+description = "Alternative Investment Transaction Platform (demonstration, synthetic data only)"
+requires-python = ">=3.12"
+dependencies = [
+  "fastapi", "uvicorn[standard]", "pydantic", "pydantic-settings", "sqlalchemy", "alembic",
+  "psycopg[binary,pool]", "pgvector", "redis", "confluent-kafka", "pyjwt[crypto]", "httpx",
+  "python-multipart", "pypdf", "prometheus-client",
+  "opentelemetry-sdk", "opentelemetry-exporter-otlp-proto-http", "opentelemetry-instrumentation-fastapi",
+  "langchain", "langchain-core", "langchain-text-splitters", "langgraph", "langgraph-checkpoint-postgres", "mcp",
+]
+[project.optional-dependencies]
+hosted-llm = ["langchain-anthropic"]
+[dependency-groups]
+dev = ["pytest", "hypothesis", "ruff", "mypy", "import-linter", "pip-audit", "pytest-xdist"]
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+[tool.hatch.build.targets.wheel]
+packages = ["src/aitp"]
+[tool.ruff]
+line-length = 120
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S", "SIM"]
+ignore = ["B008", "S101", "S311"]
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S"]
+"alembic/*" = ["E501", "S608"]
+[tool.mypy]
+python_version = "3.12"
+ignore_missing_imports = true
+check_untyped_defs = true
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
