@@ -14,6 +14,7 @@ from aitp.platform.security import Principal
 
 
 class ToolClient(Protocol):
+    principal: Principal
     log: list[dict]
 
     def call(self, name: str, **arguments: Any) -> dict: ...

@@ -7,13 +7,13 @@ record is plain code too. Without a model, labelled fields are read by pattern, 
 
 import re
 from collections.abc import Callable
-from datetime import date, datetime
 from decimal import Decimal
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
 from aitp.contexts.assistant import extraction
+from aitp.contexts.assistant.evidence import as_date, dates
 from aitp.contexts.assistant.extraction import amounts
 from aitp.contexts.assistant.gateway import LimitReached, Model, ModelUnavailable
 from aitp.platform import clock
@@ -232,26 +232,6 @@ def _key(field: str, value: str) -> Any:
     if field in MONEY_FIELDS:
         return amounts(value)[0]
     return as_date(value) if field == "signature_date" else _flat(value)
-
-
-DATE = re.compile(
-    r"\d{4}-\d{2}-\d{2}|\d{1,2}(?:st|nd|rd|th)?\s+[A-Za-z]{3,9}\.?,?\s+\d{4}|[A-Za-z]{3,9}\.?\s+\d{1,2}(?:st|nd|rd|th)?,?\s+\d{4}|"
-    r"\d{1,2}/\d{1,2}/\d{4}"
-)
-
-
-def as_date(value: str) -> date | None:
-    plain = re.sub(r"(?<=\d)(?:st|nd|rd|th)|[.,]", "", value.strip())
-    for form in ("%Y-%m-%d", "%d %B %Y", "%d %b %Y", "%B %d %Y", "%b %d %Y", "%m/%d/%Y"):
-        try:
-            return datetime.strptime(re.sub(r"\s+", " ", plain), form).date()
-        except ValueError:
-            continue
-    return None
-
-
-def dates(text: str) -> set[date]:
-    return {d for d in map(as_date, DATE.findall(text)) if d}
 
 
 # Comparison with the record

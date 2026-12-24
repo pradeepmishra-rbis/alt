@@ -1,6 +1,6 @@
 # ADR 6: The assistant reads and people act
 
-**Status:** accepted
+**Status:** accepted. [ADR 9](0009-model-led-investigations.md) lets a model plan and read when one is configured. The other points stand.
 
 ## Decision
 

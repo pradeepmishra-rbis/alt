@@ -1,7 +1,7 @@
 """AI gateway. The only code that talks to a language model, whoever provides it.
 
-It offers three calls: choose the next step, read a document into fixed fields, and word an answer. One object
-serves one investigation. It adds up what the investigation has cost and refuses a call that could pass the limit.
+It offers two calls: choose the next step, and read a document into fixed fields. One object serves one investigation.
+It adds up what the investigation has cost and refuses a call that could pass the limit.
 """
 
 import json
@@ -92,13 +92,6 @@ def tokens_of(reply: AIMessage) -> dict[str, int]:
     }
 
 
-@dataclass(frozen=True)
-class Draft:
-    text: str
-    model: str
-    """The model that really wrote the text, which is the offline one after a failure."""
-
-
 class Model(Protocol):
     name: str
     offline: bool
@@ -109,11 +102,11 @@ class Model(Protocol):
 
     def read[T: BaseModel](self, system: str, text: str, shape: type[T]) -> T: ...
 
-    def write(self, system: str, facts: str, fallback: str) -> Draft: ...
+    def next_step(self, messages: Sequence[BaseMessage], tools: list[dict]) -> AIMessage: ...
 
 
 class OfflineModel:
-    """No language model. It returns the text the agents assembled from evidence."""
+    """No language model. The fixed route answers and documents are read by their labels."""
 
     name = OFFLINE
     offline = True
@@ -125,8 +118,8 @@ class OfflineModel:
     def read[T: BaseModel](self, system: str, text: str, shape: type[T]) -> T:
         raise ModelUnavailable("No language model is configured.")
 
-    def write(self, system: str, facts: str, fallback: str) -> Draft:
-        return Draft(fallback, OFFLINE)
+    def next_step(self, messages: Sequence[BaseMessage], tools: list[dict]) -> AIMessage:
+        raise ModelUnavailable("No language model is configured.")
 
 
 class HostedModel:
@@ -156,13 +149,6 @@ class HostedModel:
         client = self.client.with_structured_output(shape, method="json_schema", include_raw=True)
         messages = [("system", system), ("human", text)]
         return self._call("read", client, messages, json.dumps(shape.model_json_schema()))
-
-    def write(self, system: str, facts: str, fallback: str) -> Draft:
-        try:
-            reply = self._call("write", self.client, [("system", system), ("human", facts)])
-        except (ModelUnavailable, LimitReached):
-            return Draft(fallback, OFFLINE)
-        return Draft(reply.text.strip(), self.name) if reply.text.strip() else Draft(fallback, OFFLINE)
 
     def _call(self, kind: str, client: Any, messages: Sequence[Any], extra: str = "", **options: Any) -> Any:
         self._check_limits(messages, extra)

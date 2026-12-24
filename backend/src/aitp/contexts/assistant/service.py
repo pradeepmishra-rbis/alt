@@ -13,9 +13,10 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from aitp.config import get_settings
+from aitp.contexts.assistant import graph, investigation
 from aitp.contexts.assistant.client import McpTools, ToolClient
-from aitp.contexts.assistant.gateway import get_model
-from aitp.contexts.assistant.graph import Question, build
+from aitp.contexts.assistant.gateway import OFFLINE, Model, OfflineModel, get_model
+from aitp.contexts.assistant.graph import Question
 from aitp.contexts.assistant.models import AssistantRun
 from aitp.platform import audit, clock
 from aitp.platform.db import session_scope
@@ -60,12 +61,9 @@ def ask(principal: Principal, question: Question, tools: ToolClient | None = Non
     principal.require(*STAFF)
     tools = tools or McpTools(principal)
     run_id, model = uuid.uuid4(), get_model(spent_today())
+    asked = {"question": question.question, "document_id": str(question.document_id) if question.document_id else None}
     with checkpoints() as saver:
-        graph = build(tools, model, saver)
-        state = graph.invoke(
-            {"question": question.question, "document_id": str(question.document_id) if question.document_id else None},
-            {"configurable": {"thread_id": str(run_id)}, "recursion_limit": 20},
-        )
+        state, writer = _investigate(run_id, asked, tools, model, saver)
     waiting = "__interrupt__" in state
     with session_scope() as session:
         session.add(
@@ -73,7 +71,7 @@ def ask(principal: Principal, question: Question, tools: ToolClient | None = Non
                 id=run_id,
                 user=principal.subject,
                 question=question.question,
-                model=state["written_by"],
+                model=writer,
                 status="AWAITING_REVIEW" if waiting else "ANSWERED",
                 result=state["result"],
                 tool_calls=tools.log,
@@ -92,11 +90,32 @@ def ask(principal: Principal, question: Question, tools: ToolClient | None = Non
             agents=state["result"]["agents"],
             tools=[t["tool"] for t in tools.log],
             removed=state["result"]["removed_as_unsupported"],
-            model=state["written_by"],
+            refused=len(state["result"]["refused"]),
+            route=state["result"]["route"],
+            model=writer,
             cost_usd=str(model.cost),
         )
         session.flush()
         return view(session, run_id, principal)
+
+
+def _thread(run_id: uuid.UUID, route: str) -> dict:
+    """Each route has its own checkpoints, so a fallback never continues a half-finished investigation."""
+    return {"configurable": {"thread_id": f"{run_id}:{route}"}, "recursion_limit": 40}
+
+
+def _investigate(run_id: uuid.UUID, asked: dict, tools: ToolClient, model: Model, saver) -> tuple[dict, str]:
+    """The model leads if there is one. If it fails, or stops before finding anything, the fixed route answers."""
+    problem = None
+    if not model.offline:
+        state = investigation.build(tools, model, saver).invoke(asked, _thread(run_id, "model"))
+        problem = state.get("failed") or (state.get("stopped") if not state.get("evidence") else None)
+        if not problem:
+            return state, model.name
+    state = graph.build(tools, saver).invoke(asked, _thread(run_id, "rules"))
+    if problem:
+        state["result"]["fallback"] = f"{problem} The fixed rules answered instead."
+    return state, OFFLINE
 
 
 def review(principal: Principal, run_id: uuid.UUID, accept: bool, note: str | None) -> dict:
@@ -106,9 +125,12 @@ def review(principal: Principal, run_id: uuid.UUID, accept: bool, note: str | No
         if row.status != "AWAITING_REVIEW":
             raise Conflict("This advice was already reviewed")
         with checkpoints() as saver:
-            build(McpTools(principal), get_model(), saver).invoke(
+            tools, route = McpTools(principal), row.result["route"]
+            # Resuming only records the choice, so it needs no language model.
+            flow = investigation.build(tools, OfflineModel(), saver) if route == "model" else graph.build(tools, saver)
+            flow.invoke(
                 Command(resume={"accepted": accept, "by": principal.subject}),
-                {"configurable": {"thread_id": str(run_id)}},
+                _thread(run_id, route),
             )
         row.status, row.reviewed_at, row.review_note = "ACCEPTED" if accept else "DISMISSED", clock.now(), note
         audit.record(

@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any
 
-from pydantic import ValidationError, create_model
+from pydantic import BaseModel, ValidationError, create_model
 from sqlalchemy.orm import Session
 
 from aitp.contexts.approval import service as approval
@@ -63,6 +63,12 @@ class Caller:
     principal: Principal
 
 
+def arguments_of(entry: Tool) -> type[BaseModel]:
+    parameters = list(inspect.signature(entry.run).parameters.values())[1:]
+    fields = {p.name: (p.annotation, ... if p.default is p.empty else p.default) for p in parameters}
+    return create_model(entry.name, **fields)  # type: ignore[call-overload,no-any-return]
+
+
 def call_tool(principal: Principal, name: str, arguments: dict[str, Any]) -> dict:
     """Check permission, run in a scope limited to the caller, and record the call either way."""
     chosen = TOOLS.get(name)
@@ -71,12 +77,8 @@ def call_tool(principal: Principal, name: str, arguments: dict[str, Any]) -> dic
         if chosen is None:
             raise NotFound(f"No such tool: {name}")
         principal.require(*chosen.roles)
-        parameters = list(inspect.signature(chosen.run).parameters.values())[1:]
-        shape = create_model(  # type: ignore[call-overload]
-            name, **{p.name: (p.annotation, ... if p.default is p.empty else p.default) for p in parameters}
-        )
         try:
-            checked = shape(**arguments).model_dump()
+            checked = arguments_of(chosen)(**arguments).model_dump()
         except ValidationError as error:
             fields = ", ".join(str(e["loc"][0]) for e in error.errors() if e["loc"])
             raise DomainError(f"Check these arguments: {fields}", code="invalid_arguments") from error

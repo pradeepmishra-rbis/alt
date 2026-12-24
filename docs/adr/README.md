@@ -8,3 +8,4 @@
 6. [The assistant reads and people act](0006-ai-boundaries.md)
 7. [Search in PostgreSQL with an offline embedding](0007-vector-search.md)
 8. [Keep tokens out of the browser](0008-web-gateway.md)
+9. [A model may lead an investigation, and code limits it](0009-model-led-investigations.md)

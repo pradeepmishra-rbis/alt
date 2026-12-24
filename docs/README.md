@@ -12,7 +12,7 @@
 | [AI architecture](ai-architecture.md) and [MCP tools](mcp-tools.md) | Agents, retrieval, controls, tool list |
 | [Assistant evaluation](evaluation.md) | 40 test cases, the baseline score, how scoring works |
 | [Scenarios](scenarios.md) | Sequence diagrams for the six stories |
-| [Architecture decisions](adr/README.md) | Eight records |
+| [Architecture decisions](adr/README.md) | Nine records |
 | [API reference](api-reference.md) and [openapi.json](openapi.json) | Generated from the code |
 | [Database diagram](database-diagram.md) | Generated from the code |
 | [Deployment and operations](deployment.md) | Containers, AWS, monitoring, recovery |
