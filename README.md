@@ -1,10 +1,38 @@
-# Alternative Investment Transaction Platform
+# Governed AI for financial operations
 
-A demonstration of how to take a private fund subscription from order to reconciled position, with controls that hold when code, people, partners or AI get it wrong.
+**A working demonstration by Mitra OS Inc: AI agents that investigate, cite their sources and stop for a person, inside a system where mistakes cost money.**
 
-**This is not a brokerage system.** All people, funds, cash and settlements are synthetic. No real institution is connected.
+The setting is private fund investing. An investor's order passes through eligibility, funding, approval, settlement and reconciliation, and things go wrong on the way. A team of AI agents explains what happened and suggests what to do. It can never approve, post or release anything.
 
-## Start
+> **Demonstration only.** All people, funds, cash and settlements are synthetic, and no real institution is connected. Nothing here is investment, legal or tax advice. Read the [disclaimer](DISCLAIMER.md).
+
+![The assistant explains a mismatch between the ledger and a fund sponsor, cites the policy it used, and waits for a person to accept or dismiss its advice](docs/images/assistant.png)
+
+## The AI features
+
+| Feature | What it does |
+|---|---|
+| **A team of agents** | A LangGraph supervisor asks five specialists: transactions, eligibility, documents, reconciliation and compliance |
+| **Tools through MCP** | 14 read-only tools on a Model Context Protocol server. Other MCP clients can use them too |
+| **Search with citations** | Policies and fund documents in pgvector, filtered by permission *before* ranking. Each source shows its document, version and section |
+| **Evidence check** | Plain code compares every amount, percentage, date and reference with the evidence, and removes a sentence it cannot support |
+| **A person decides** | The agents pause at each recommendation. Accepting it records a view and changes no transaction |
+| **Same permissions as the user** | Tools run with the signed-in person's own token, and the database checks again |
+| **Resistance to planted instructions** | Text in a document is data. It cannot choose a tool or add a permission |
+| **Any model provider** | One gateway. Change provider by configuration, with an offline fallback if a model fails |
+| **A full record** | Question, agents, tools, evidence, model and review are stored and audited |
+
+Every answer can show its work:
+
+![Two agents and two read-only tool calls behind one answer, with the note that every amount, date and reference was checked](docs/images/assistant-work.png)
+
+### What is live and what is not
+
+By default no language model is called. Planning, tool use, search and the evidence check run as ordinary code, so the demonstration costs nothing, needs no key and gives the same answer each time. The default search matches wording, not meaning.
+
+With a model configured, it rewrites the final answer, and the evidence check still applies. That path is built, with a timeout and a fallback, but has not been tested against a live provider. [AI architecture](docs/ai-architecture.md) explains the design and its trade-offs.
+
+## Run it
 
 You need Docker with Compose and about 6 GB of free memory.
 
@@ -18,14 +46,21 @@ The first start builds the images and loads about 110 synthetic subscriptions th
 
 Behind a proxy that re-signs TLS, set `CA_BUNDLE` and build first with `docker compose -f compose.yaml -f compose.proxy.yaml build`.
 
-## See it work
+## See the AI in three minutes
+
+1. Sign in as **Marcus Bell** and open **Assistant**.
+2. Press **Why did BRK-... happen and what should we do?** Open **Show the work** to see the agents and tools.
+3. Ask *How many approvals does a $1,000,000 subscription need?* and open the source.
+4. Open **Architecture**, then **Assistant tools**, to see every tool and who may use it.
+
+## Try the rest
 
 ```bash
 docker compose exec api python -m aitp.scenarios                 # six complete stories
 docker compose exec worker python -m aitp.partner.sample_files   # good, broken and repeated sponsor files
 ```
 
-Or press **Run** on the Scenarios screen. The [demonstration script](docs/demo-script.md) takes 15 minutes.
+Or sign in as Marcus Bell and press **Run** on the Scenarios screen. The [demonstration script](docs/demo-script.md) takes 15 minutes.
 
 | Sign in as | Role | Try |
 |---|---|---|
@@ -37,14 +72,15 @@ Or press **Run** on the Scenarios screen. The [demonstration script](docs/demo-s
 | Grace Okafor | Finance controller | Ledger, breaks, adjustments |
 | Owen Park | Auditor | Read everything, change nothing |
 
-## What it shows
+## The system underneath
+
+An assistant is only as safe as the system it works in. These controls hold with the AI switched off.
 
 - **Money that cannot go wrong quietly.** Double-entry journals that PostgreSQL itself keeps balanced and unchangeable.
 - **A closed state machine.** 17 states and 32 transitions, checked in code and in the database.
 - **Messages that may arrive twice and count once.** Outbox, inbox, retries, dead letters and replay over Kafka.
 - **No one acts alone.** Eight roles, maker-checker, delegation and one-time codes.
 - **Five-way reconciliation.** Transaction, ledger, position, bank and sponsor, with explained breaks.
-- **An assistant that reads and cites.** Six LangGraph agents, 14 read-only MCP tools, pgvector search and an evidence check. It works offline, and any provider can be added by configuration.
 
 ## Layout
 
@@ -58,3 +94,13 @@ docs/                       architecture, decisions, threat model, demo script
 ```
 
 Start reading at the [documentation index](docs/README.md). What is missing for production is in [limitations](docs/limitations.md).
+
+## Work with us
+
+This demonstration is part of the Mitra OS Inc platform. The same pattern fits other work where an answer must be traceable and a person must stay in charge: operations support, exception handling, document review and policy questions.
+
+To discuss an AI consulting project, write to **[help@mitraos.ai](mailto:help@mitraos.ai)**.
+
+## Use of this repository
+
+© 2026 Mitra OS Inc. No open-source licence is included, so please ask before you reuse the code. The [disclaimer](DISCLAIMER.md) applies to every use.

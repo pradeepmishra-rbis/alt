@@ -103,7 +103,7 @@ export function AnswerView({ answer: a, onChange }: { answer: Answer; onChange?:
       <details className="mt-5 border-t border-line px-5 py-3 text-sm">
         <summary className="flex cursor-pointer flex-wrap items-center gap-3">
           <span className="flex -space-x-1.5">{r.agents.map((g) => <span key={g} className="rounded-full bg-surface" title={AGENTS[g]?.name}><AgentMark agent={g} size={28} /></span>)}</span>
-          <span className="text-muted">{r.agents.length} agents, {a.tool_calls.length} read-only tool calls. Show the work</span>
+          <span className="text-muted">{r.agents.length} agents, {a.tool_calls.length} read-only tool {a.tool_calls.length === 1 ? "call" : "calls"}. Show the work</span>
         </summary>
         <ol className="mt-4 space-y-4 border-l-2 border-line pl-4">
           {r.findings.map((f) => (

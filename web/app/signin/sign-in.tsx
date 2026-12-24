@@ -73,8 +73,8 @@ export function SignIn() {
           </ol>
         </div>
         <p className="max-w-[52ch] text-sm text-rail-muted">
-          A demonstration platform. It holds no real accounts, moves no real money and is not connected to any
-          institution. Every person and fund here is invented.
+          A demonstration by Mitra OS Inc. It holds no real accounts, moves no real money and is not connected to any
+          institution. Every person and fund here is invented. Nothing here is investment, legal or tax advice.
         </p>
       </section>
       <section className="flex items-center px-4 py-10 sm:px-12">

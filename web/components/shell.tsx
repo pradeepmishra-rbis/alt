@@ -82,7 +82,7 @@ function Frame({ children }: { children: ReactNode }) {
           ))}
         </nav>
         <p className="border-t border-white/10 px-5 py-4 text-xs leading-relaxed text-rail-muted">
-          Demonstration. All people, funds, cash and settlements are synthetic.
+          A demonstration by Mitra OS Inc. All people, funds, cash and settlements are synthetic. Not investment advice.
         </p>
       </aside>
       <div className="min-w-0">

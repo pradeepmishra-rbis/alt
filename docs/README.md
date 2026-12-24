@@ -17,4 +17,5 @@
 | [Deployment and operations](deployment.md) | Containers, AWS, monitoring, recovery |
 | [Testing strategy](testing.md) | Levels, invariants, latest results |
 | [Limitations and production readiness](limitations.md) | Assessment, trade-offs, gaps |
+| [Disclaimer](../DISCLAIMER.md) | What this demonstration is not |
 | [Demonstration script](demo-script.md) | Fifteen minutes, with likely questions |
