@@ -55,7 +55,7 @@ class Settings(BaseSettings):
     consumer_backoff_seconds: float = 0.2
     reconcile_every_seconds: int = 20
 
-    # Empty means the offline deterministic model. Example: "anthropic:claude-opus-5-6".
+    # Empty means the offline deterministic model. Example: "anthropic:claude-sonnet-5-6".
     llm_model: str = ""
 
     otel_endpoint: str = ""

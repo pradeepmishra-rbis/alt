@@ -79,8 +79,12 @@ Write tools were left out on purpose. If they are added, they should create a *p
 ## Using a hosted model
 
 ```bash
-AITP_LLM_MODEL=anthropic:claude-opus-5-6
+AITP_LLM_MODEL=anthropic:claude-sonnet-5-6
 ANTHROPIC_API_KEY=...
 ```
 
-Any provider supported by LangChain's `init_chat_model` works once its package is added. The Anthropic package is included. This path has a timeout and a fallback, and it has not been tested against a live provider here because no key was available.
+Claude Sonnet 5.6 is the suggested model. The job is small, one call per question to put verified findings into at most 120 words, so a mid-priced model fits. Any provider supported by LangChain's `init_chat_model` works once its package is added. The Anthropic package is included.
+
+If the call fails, times out, is refused or is cut off, the offline text is used, and the record names the model that really wrote the answer.
+
+A request for this model was checked against a local stand-in. The path has not been tested against a live provider, because no key was available.

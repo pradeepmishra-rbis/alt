@@ -30,7 +30,16 @@ Every answer can show its work:
 
 By default no language model is called. Planning, tool use, search and the evidence check run as ordinary code, so the demonstration costs nothing, needs no key and gives the same answer each time. The default search matches wording, not meaning.
 
-With a model configured, it rewrites the final answer, and the evidence check still applies. That path is built, with a timeout and a fallback, but has not been tested against a live provider. [AI architecture](docs/ai-architecture.md) explains the design and its trade-offs.
+With a model configured, it rewrites the final answer, and the evidence check still applies. The suggested one is Claude Sonnet 5.6: put `AITP_LLM_MODEL=anthropic:claude-sonnet-5-6` and your `ANTHROPIC_API_KEY` in a `.env` file. That path is built, with a timeout and a fallback, but has not been tested against a live provider. [AI architecture](docs/ai-architecture.md) explains the design and its trade-offs.
+
+## Five main pages
+
+| | |
+|---|---|
+| **Dashboard.** Where every subscription stands<br>![Dashboard with the count of subscriptions at each step, key figures and weekly commitments](docs/images/dashboard.png) | **Transaction.** One order with its checks, approvals, ledger and audit trail<br>![A reconciled subscription with its timeline, ten eligibility checks, funding, approval and settlement](docs/images/transaction.png) |
+| **Reconciliation.** Five records side by side, with the odd one marked<br>![A $250 difference where the fund sponsor disagrees with four other records](docs/images/reconciliation.png) | **Architecture.** The platform explains its own design<br>![Interactive map of the platform with the transaction context selected](docs/images/architecture.png) |
+
+The fifth page is the **Assistant**, shown at the top.
 
 ## Run it
 
