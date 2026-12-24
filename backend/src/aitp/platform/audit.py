@@ -17,8 +17,14 @@ def _digest(prev: str, record: dict) -> str:
 
 def _body(r: AuditRecord) -> dict:
     return {
-        "stream": r.stream, "seq": r.seq, "at": r.at.isoformat(), "actor": r.actor, "role": r.role,
-        "action": r.action, "detail": r.detail, "correlation_id": r.correlation_id,
+        "stream": r.stream,
+        "seq": r.seq,
+        "at": r.at.isoformat(),
+        "actor": r.actor,
+        "role": r.role,
+        "action": r.action,
+        "detail": r.detail,
+        "correlation_id": r.correlation_id,
     }
 
 
@@ -29,8 +35,14 @@ def record(session: Session, stream: str, actor: str, role: str, action: str, /,
         select(AuditRecord).where(AuditRecord.stream == stream).order_by(AuditRecord.seq.desc()).limit(1)
     )
     row = AuditRecord(
-        stream=stream, seq=(last.seq + 1 if last else 1), at=clock.now(), actor=actor, role=role,
-        action=action, detail=json.loads(json.dumps(detail, default=str)), correlation_id=correlation_id.get(),
+        stream=stream,
+        seq=(last.seq + 1 if last else 1),
+        at=clock.now(),
+        actor=actor,
+        role=role,
+        action=action,
+        detail=json.loads(json.dumps(detail, default=str)),
+        correlation_id=correlation_id.get(),
         prev_hash=last.hash if last else GENESIS,
     )
     row.hash = _digest(row.prev_hash, _body(row))

@@ -70,7 +70,8 @@ def _qualified(f: Facts):
     if not f.needs_qualified_purchaser:
         return True, "This fund does not require a qualified purchaser."
     return f.qualified_purchaser, (
-        "Qualified purchaser status is recorded." if f.qualified_purchaser
+        "Qualified purchaser status is recorded."
+        if f.qualified_purchaser
         else "This fund is limited to qualified purchasers and the investor is not recorded as one."
     )
 

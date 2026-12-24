@@ -15,8 +15,15 @@ from aitp.platform import audit, clock
 from aitp.platform.errors import DomainError, NotFound
 from aitp.platform.security import OPERATIONS, Principal, Role
 
-KINDS = ("SUBSCRIPTION_AGREEMENT", "ACCREDITATION_LETTER", "TAX_FORM", "APPROVAL_RECORD", "SETTLEMENT_CONFIRMATION",
-         "FUND_STATEMENT", "K1")
+KINDS = (
+    "SUBSCRIPTION_AGREEMENT",
+    "ACCREDITATION_LETTER",
+    "TAX_FORM",
+    "APPROVAL_RECORD",
+    "SETTLEMENT_CONFIRMATION",
+    "FUND_STATEMENT",
+    "K1",
+)
 
 
 def read_text(filename: str, content: bytes) -> tuple[str, str]:
@@ -39,8 +46,16 @@ def read_text(filename: str, content: bytes) -> tuple[str, str]:
 
 
 def upload(
-    session: Session, actor: Principal, *, kind: str, title: str, filename: str, content: bytes,
-    investor_id: uuid.UUID | None, transaction_id: uuid.UUID | None = None, document_id: uuid.UUID | None = None,
+    session: Session,
+    actor: Principal,
+    *,
+    kind: str,
+    title: str,
+    filename: str,
+    content: bytes,
+    investor_id: uuid.UUID | None,
+    transaction_id: uuid.UUID | None = None,
+    document_id: uuid.UUID | None = None,
 ) -> dict:
     if kind not in KINDS:
         raise DomainError("Unknown document type")
@@ -56,20 +71,42 @@ def upload(
             raise NotFound("No such document")
         row.current_version += 1
     else:
-        row = Document(id=uuid.uuid4(), investor_id=investor_id, transaction_id=transaction_id, kind=kind,
-                       title=title[:200], current_version=1, created_at=clock.now())
+        row = Document(
+            id=uuid.uuid4(),
+            investor_id=investor_id,
+            transaction_id=transaction_id,
+            kind=kind,
+            title=title[:200],
+            current_version=1,
+            created_at=clock.now(),
+        )
         session.add(row)
         session.flush()
     digest = hashlib.sha256(content).hexdigest()
     session.add(
         DocumentVersion(
-            document_id=row.id, version=row.current_version, filename=filename[-200:], media_type=media_type,
-            sha256=digest, size=len(content), content=content, text=body.replace("\x00", ""),
-            uploaded_by=actor.subject, uploaded_at=clock.now(),
+            document_id=row.id,
+            version=row.current_version,
+            filename=filename[-200:],
+            media_type=media_type,
+            sha256=digest,
+            size=len(content),
+            content=content,
+            text=body.replace("\x00", ""),
+            uploaded_by=actor.subject,
+            uploaded_at=clock.now(),
         )
     )
-    audit.record(session, f"document:{row.id}", actor.subject, actor.role, "document.uploaded", sha256=digest,
-                 version=row.current_version, kind=kind)
+    audit.record(
+        session,
+        f"document:{row.id}",
+        actor.subject,
+        actor.role,
+        "document.uploaded",
+        sha256=digest,
+        version=row.current_version,
+        kind=kind,
+    )
     session.flush()
     return view(session, row)
 
@@ -86,11 +123,24 @@ def view(session: Session, row: Document) -> dict:
         select(DocumentVersion).where(DocumentVersion.document_id == row.id).order_by(DocumentVersion.version.desc())
     )
     return {
-        **{k: getattr(row, k) for k in ("id", "investor_id", "transaction_id", "kind", "title", "current_version",
-                                        "created_at")},
+        **{
+            k: getattr(row, k)
+            for k in ("id", "investor_id", "transaction_id", "kind", "title", "current_version", "created_at")
+        },
         "versions": [
-            {k: getattr(v, k) for k in ("version", "filename", "media_type", "sha256", "size", "extracted",
-                                        "uploaded_by", "uploaded_at")}
+            {
+                k: getattr(v, k)
+                for k in (
+                    "version",
+                    "filename",
+                    "media_type",
+                    "sha256",
+                    "size",
+                    "extracted",
+                    "uploaded_by",
+                    "uploaded_at",
+                )
+            }
             for v in versions
         ],
     }
@@ -110,8 +160,15 @@ def list_for(session: Session, actor: Principal, investor_id=None, transaction_i
 def latest_text(session: Session, actor: Principal, document_id: uuid.UUID) -> dict:
     row = _visible(session, actor, document_id)
     version = _current(session, row)
-    return {"id": row.id, "title": row.title, "kind": row.kind, "version": row.current_version, "text": version.text,
-            "investor_id": row.investor_id, "transaction_id": row.transaction_id}
+    return {
+        "id": row.id,
+        "title": row.title,
+        "kind": row.kind,
+        "version": row.current_version,
+        "text": version.text,
+        "investor_id": row.investor_id,
+        "transaction_id": row.transaction_id,
+    }
 
 
 def _current(session: Session, row: Document) -> DocumentVersion:
@@ -125,8 +182,9 @@ def _current(session: Session, row: Document) -> DocumentVersion:
 def download(session: Session, actor: Principal, document_id: uuid.UUID) -> tuple[bytes, str, str]:
     row = _visible(session, actor, document_id)
     version = _current(session, row)
-    audit.record(session, f"document:{row.id}", actor.subject, actor.role, "document.downloaded",
-                 version=row.current_version)
+    audit.record(
+        session, f"document:{row.id}", actor.subject, actor.role, "document.downloaded", version=row.current_version
+    )
     return version.content, version.media_type, version.filename
 
 

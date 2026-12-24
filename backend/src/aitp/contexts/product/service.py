@@ -44,9 +44,11 @@ def _view(session: Session, fund: Fund) -> FundView:
     sponsor = session.get_one(Sponsor, fund.sponsor_code)
     own = {k: getattr(fund, k) for k in FundView.model_fields if hasattr(fund, k)}
     return FundView(
-        **own, sponsor_name=sponsor.name,
+        **own,
+        sponsor_name=sponsor.name,
         window_open=fund.status == "OPEN" and fund.window_opens <= clock.today() <= fund.window_closes,
-        nav_per_unit=points[-1].nav_per_unit, nav_date=points[-1].valuation_date,
+        nav_per_unit=points[-1].nav_per_unit,
+        nav_date=points[-1].valuation_date,
         nav_history=[{"date": p.valuation_date, "nav": p.nav_per_unit} for p in points],
     )
 

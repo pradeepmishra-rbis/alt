@@ -52,7 +52,10 @@ class NewInvestor(BaseModel):
 
 
 def create(
-    session: Session, data: NewInvestor, actor: Principal, kyc_status: str = "PENDING",
+    session: Session,
+    data: NewInvestor,
+    actor: Principal,
+    kyc_status: str = "PENDING",
     investor_id: uuid.UUID | None = None,
 ) -> InvestorProfile:
     investor = Investor(
@@ -60,10 +63,14 @@ def create(
     )
     session.add(investor)
     session.flush()
+    session.execute(select(func.pg_advisory_xact_lock(4711)))  # one account number at a time
     number = f"AI-{10000 + (session.scalar(select(func.count()).select_from(InvestorAccount)) or 0) + 1}"
     session.add(
         InvestorAccount(
-            number=number, investor_id=investor.id, name=f"{data.legal_name} alternatives", status="ACTIVE",
+            number=number,
+            investor_id=investor.id,
+            name=f"{data.legal_name} alternatives",
+            status="ACTIVE",
             created_at=clock.now(),
         )
     )
@@ -78,8 +85,13 @@ def set_kyc(session: Session, investor_id: uuid.UUID, status: str, actor: Princi
     if investor is None:
         raise NotFound("No such investor")
     audit.record(
-        session, f"investor:{investor.id}", actor.subject, actor.role, "investor.kyc_simulated",
-        before=investor.kyc_status, after=status,
+        session,
+        f"investor:{investor.id}",
+        actor.subject,
+        actor.role,
+        "investor.kyc_simulated",
+        before=investor.kyc_status,
+        after=status,
     )
     investor.kyc_status = status
     session.flush()

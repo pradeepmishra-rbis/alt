@@ -20,7 +20,8 @@ def ensure_topics() -> None:
     existing = admin.list_topics(timeout=10).topics
     wanted = [
         NewTopic(t, num_partitions=3, replication_factor=1)
-        for t in (COMMAND_TOPIC, EVENT_TOPIC, DEAD_TOPIC) if t not in existing
+        for t in (COMMAND_TOPIC, EVENT_TOPIC, DEAD_TOPIC)
+        if t not in existing
     ]
     for future in admin.create_topics(wanted).values() if wanted else []:
         future.result(10)
@@ -75,8 +76,10 @@ class Listener(threading.Thread):
     def run(self) -> None:
         client = KafkaConsumer(
             {
-                "bootstrap.servers": get_settings().kafka_bootstrap, "group.id": f"aitp.{self.consumer.name}",
-                "auto.offset.reset": "earliest", "enable.auto.commit": False,
+                "bootstrap.servers": get_settings().kafka_bootstrap,
+                "group.id": f"aitp.{self.consumer.name}",
+                "auto.offset.reset": "earliest",
+                "enable.auto.commit": False,
             }
         )
         client.subscribe([COMMAND_TOPIC, EVENT_TOPIC])

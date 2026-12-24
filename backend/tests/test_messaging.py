@@ -16,8 +16,9 @@ from aitp.workflow import CONSUMERS
 
 def event_of(tid, event_type):
     with session_scope() as s:
-        return s.scalars(select(Outbox).where(Outbox.transaction_id == tid, Outbox.event_type == event_type)
-                         .order_by(Outbox.id)).all()
+        return s.scalars(
+            select(Outbox).where(Outbox.transaction_id == tid, Outbox.event_type == event_type).order_by(Outbox.id)
+        ).all()
 
 
 def test_same_settlement_event_twice_posts_once(flow):

@@ -51,7 +51,9 @@ class Journal(Base):
 class JournalLine(Base):
     __tablename__ = "journal_line"
     __table_args__ = (
-        CheckConstraint("amount > 0"), CheckConstraint("side IN ('D','C')"), {"schema": "ledger"},
+        CheckConstraint("amount > 0"),
+        CheckConstraint("side IN ('D','C')"),
+        {"schema": "ledger"},
     )
     journal_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("ledger.journal.id"), primary_key=True)
     line_no: Mapped[int] = mapped_column(primary_key=True)

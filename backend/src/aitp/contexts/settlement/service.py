@@ -53,19 +53,28 @@ def prepare(session: Session, event: Envelope) -> None:
     row = _by_transaction(session, event.transaction_id, lock=True)
     if row is None:
         row = SettlementInstruction(
-            id=uuid.uuid4(), transaction_id=event.transaction_id, fund_code=command.fund_code,
-            investor_account=command.investor_account, amount=command.amount, commitment=command.commitment,
-            status="PREPARED", instructed_by=command.instructed_by, created_at=clock.now(),
+            id=uuid.uuid4(),
+            transaction_id=event.transaction_id,
+            fund_code=command.fund_code,
+            investor_account=command.investor_account,
+            amount=command.amount,
+            commitment=command.commitment,
+            status="PREPARED",
+            instructed_by=command.instructed_by,
+            created_at=clock.now(),
         )
         session.add(row)
     # On a retry the ledger answers "already posted", which leads to a repeat send under the same ID.
     emit(
-        session, "PostJournals",
+        session,
+        "PostJournals",
         PostJournals(
-            reference=str(row.transaction_id), effective_date=clock.today(),
+            reference=str(row.transaction_id),
+            effective_date=clock.today(),
             journals=[
                 JournalSpec(
-                    purpose="INSTRUCT", description="Move reserved cash to sponsor payable",
+                    purpose="INSTRUCT",
+                    description="Move reserved cash to sponsor payable",
                     lines=[
                         Line(account=chart.reserved(row.investor_account), side="D", amount=row.amount),
                         Line(account=chart.payable(row.fund_code), side="C", amount=row.amount),
@@ -73,7 +82,8 @@ def prepare(session: Session, event: Envelope) -> None:
                 )
             ],
         ),
-        aggregate_id=row.id, cause=event,
+        aggregate_id=row.id,
+        cause=event,
     )
 
 
@@ -87,15 +97,24 @@ def send(session: Session, event: Envelope) -> None:
         return
     get_sponsor().submit(
         SponsorOrder(
-            instruction_id=row.id, transaction_id=row.transaction_id, fund_code=row.fund_code,
-            investor_account=row.investor_account, amount=row.amount, commitment=row.commitment,
+            instruction_id=row.id,
+            transaction_id=row.transaction_id,
+            fund_code=row.fund_code,
+            investor_account=row.investor_account,
+            amount=row.amount,
+            commitment=row.commitment,
         )
     )
     first = row.status == "PREPARED"
     row.status, row.sent_at = "SENT", row.sent_at or clock.now()
     if first:
-        emit(session, "SettlementInitiated", SettlementInitiated(instruction_id=row.id, amount=row.amount),
-             aggregate_id=row.id, cause=event)
+        emit(
+            session,
+            "SettlementInitiated",
+            SettlementInitiated(instruction_id=row.id, amount=row.amount),
+            aggregate_id=row.id,
+            cause=event,
+        )
 
 
 def record_reply(session: Session, reply: SponsorReply, channel: str) -> dict:
@@ -122,18 +141,37 @@ def record_reply(session: Session, reply: SponsorReply, channel: str) -> dict:
         row.status = (
             "REJECTED" if reply.status == "REJECTED" else "CONFIRMED" if reply.amount == row.amount else "PARTIAL"
         )
-    audit.record(session, f"transaction:{row.transaction_id}", "sponsor", "partner", "settlement.reply",
-                 status=row.status, amount=reply.amount, channel=channel, repeat=repeat)
+    audit.record(
+        session,
+        f"transaction:{row.transaction_id}",
+        "sponsor",
+        "partner",
+        "settlement.reply",
+        status=row.status,
+        amount=reply.amount,
+        channel=channel,
+        repeat=repeat,
+    )
     if reply.status == "REJECTED":
-        emit(session, "SettlementFailed",
-             SettlementFailed(instruction_id=row.id, reason=reply.reason or "Rejected by the sponsor"),
-             aggregate_id=row.id, transaction_id=row.transaction_id)
+        emit(
+            session,
+            "SettlementFailed",
+            SettlementFailed(instruction_id=row.id, reason=reply.reason or "Rejected by the sponsor"),
+            aggregate_id=row.id,
+            transaction_id=row.transaction_id,
+        )
     else:
         emit(
-            session, "SettlementConfirmed",
-            SettlementConfirmed(instruction_id=row.id, instructed=row.amount, confirmed=reply.amount,
-                                sponsor_reference=reply.sponsor_reference),
-            aggregate_id=row.id, transaction_id=row.transaction_id,
+            session,
+            "SettlementConfirmed",
+            SettlementConfirmed(
+                instruction_id=row.id,
+                instructed=row.amount,
+                confirmed=reply.amount,
+                sponsor_reference=reply.sponsor_reference,
+            ),
+            aggregate_id=row.id,
+            transaction_id=row.transaction_id,
         )
     return {"instruction_id": row.id, "status": row.status, "repeat": repeat}
 
@@ -144,6 +182,18 @@ def get(session: Session, transaction_id: uuid.UUID) -> dict | None:
         return None
     return {
         k: getattr(row, k)
-        for k in ("id", "status", "amount", "commitment", "confirmed_amount", "sponsor_reference", "reason",
-                  "instructed_by", "created_at", "sent_at", "confirmed_at", "confirmations_received")
+        for k in (
+            "id",
+            "status",
+            "amount",
+            "commitment",
+            "confirmed_amount",
+            "sponsor_reference",
+            "reason",
+            "instructed_by",
+            "created_at",
+            "sent_at",
+            "confirmed_at",
+            "confirmations_received",
+        )
     }

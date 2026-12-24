@@ -15,9 +15,7 @@ def once(session: Session, principal: str, key: str | None, body: dict, action: 
     if not key or len(key) > 120:
         raise DomainError("Send an Idempotency-Key header", code="idempotency_key_required")
     digest = hashlib.sha256(json.dumps(body, sort_keys=True, default=str).encode()).hexdigest()
-    session.execute(
-        text("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))"), {"k": f"idem:{principal}:{key}"}
-    )
+    session.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))"), {"k": f"idem:{principal}:{key}"})
     saved = session.get(IdempotencyRecord, (principal, key))
     if saved:
         if saved.request_hash != digest:

@@ -16,5 +16,18 @@ from aitp.platform import models as platform  # noqa: F401
 from aitp.platform.db import Base
 
 metadata = Base.metadata
-SCHEMAS = ("platform", "investor", "product", "eligibility", "txn", "funding", "approval", "settlement", "ledger",
-           "position", "recon", "document", "assistant")
+SCHEMAS = (
+    "platform",
+    "investor",
+    "product",
+    "eligibility",
+    "txn",
+    "funding",
+    "approval",
+    "settlement",
+    "ledger",
+    "position",
+    "recon",
+    "document",
+    "assistant",
+)

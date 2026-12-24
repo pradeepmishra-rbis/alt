@@ -35,7 +35,8 @@ def write_file(folder: Path, name: str, records: list[dict]) -> Path:
         writer.writerows(records)
         body = buffer.getvalue()
     manifest = {
-        "sha256": hashlib.sha256(body.encode()).hexdigest(), "record_count": len(records),
+        "sha256": hashlib.sha256(body.encode()).hexdigest(),
+        "record_count": len(records),
         "amount_total": str(sum((Decimal(str(r["amount"])) for r in records), Decimal(0))),
     }
     path.write_text(body, newline="")
@@ -47,15 +48,35 @@ def process(filename: str, body: bytes, manifest: dict) -> dict:
     """Load one file. Wrong checksum, count or total rejects the whole file; bad rows are reported and skipped."""
     digest = hashlib.sha256(body).hexdigest()
     with session_scope() as session:
+
         def finish(status: str, problems: list, count=0, loaded=0, total=Decimal(0)) -> dict:
             row = reconciliation.register_file(
-                session, filename=filename[:200], sha256=digest, status=status, record_count=count,
-                loaded_count=loaded, control_total=total, problems=problems,
+                session,
+                filename=filename[:200],
+                sha256=digest,
+                status=status,
+                record_count=count,
+                loaded_count=loaded,
+                control_total=total,
+                problems=problems,
             )
-            audit.record(session, f"file:{row.id}", "batch", "service", f"file.{status.lower()}", filename=filename,
-                         problems=len(problems))
-            return {"id": row.id, "filename": filename, "status": status, "records": count, "loaded": loaded,
-                    "problems": problems}
+            audit.record(
+                session,
+                f"file:{row.id}",
+                "batch",
+                "service",
+                f"file.{status.lower()}",
+                filename=filename,
+                problems=len(problems),
+            )
+            return {
+                "id": row.id,
+                "filename": filename,
+                "status": status,
+                "records": count,
+                "loaded": loaded,
+                "problems": problems,
+            }
 
         if reconciliation.file_already_loaded(session, digest):
             return finish("DUPLICATE", ["This exact file was already loaded."])

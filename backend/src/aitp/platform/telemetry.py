@@ -19,7 +19,9 @@ tracer = trace.get_tracer("aitp")
 EVENTS = Counter("aitp_events_total", "Messages handled", ["consumer", "type", "outcome"])
 EVENT_SECONDS = Histogram("aitp_event_handling_seconds", "Handler time", ["consumer"])
 EVENT_LAG = Histogram(
-    "aitp_event_lag_seconds", "Time from event creation to handling", ["consumer"],
+    "aitp_event_lag_seconds",
+    "Time from event creation to handling",
+    ["consumer"],
     buckets=(0.05, 0.1, 0.25, 0.5, 1, 2, 5, 15, 60),
 )
 TRANSITIONS = Counter("aitp_transitions_total", "State transitions", ["from_state", "to_state"])

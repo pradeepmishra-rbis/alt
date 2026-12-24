@@ -33,8 +33,14 @@ def compare(ours: Internal, sponsor: list[Decimal], bank: list[Decimal], toleran
                 found.append(("MISSING_EXTERNAL", expected, None, f"{name} statement has no matching record."))
             continue
         if len(amounts) > 1:
-            found.append(("DUPLICATE_EXTERNAL", expected, sum(amounts, Decimal(0)),
-                          f"{name} statement lists this transaction {len(amounts)} times."))
+            found.append(
+                (
+                    "DUPLICATE_EXTERNAL",
+                    expected,
+                    sum(amounts, Decimal(0)),
+                    f"{name} statement lists this transaction {len(amounts)} times.",
+                )
+            )
             continue
         gap = abs(amounts[0] - expected)
         if gap > tolerance:

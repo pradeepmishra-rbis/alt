@@ -17,7 +17,7 @@ from aitp.contexts.position import service as position
 from aitp.contexts.reconciliation.matching import Internal, compare
 from aitp.contexts.reconciliation.models import Break, ExternalFile, ExternalRecord, Match, Run
 from aitp.contexts.transaction import service as transaction
-from aitp.contexts.transaction.state_machine import State
+from aitp.contexts.transaction.state_machine import TERMINAL, State
 from aitp.platform import audit, clock
 from aitp.platform.errors import Conflict, DomainError, Forbidden, NotFound
 from aitp.platform.events import (
@@ -54,8 +54,14 @@ def ingest(session: Session, records: list[StatementRecord], channel: str, file_
     for r in records:
         stored = session.scalar(
             insert(ExternalRecord)
-            .values(id=uuid.uuid4(), **r.model_dump(), status="ACTIVE", channel=channel, file_id=file_id,
-                    received_at=clock.now())
+            .values(
+                id=uuid.uuid4(),
+                **r.model_dump(),
+                status="ACTIVE",
+                channel=channel,
+                file_id=file_id,
+                received_at=clock.now(),
+            )
             .on_conflict_do_nothing(index_elements=["source", "external_id"])
             .returning(ExternalRecord.id)
         )
@@ -73,13 +79,15 @@ def _external(session: Session) -> dict[str, dict[str, list[ExternalRecord]]]:
 def _look(session: Session, row: dict, external: dict, tolerance: Decimal):
     theirs = external.get(str(row["id"]), {"SPONSOR": [], "BANK": []})
     ours = Internal(
-        transaction=row["settled_amount"], ledger=ledger.amount_posted(session, str(row["id"]), "SETTLE_CASH"),
+        transaction=row["settled_amount"],
+        ledger=ledger.amount_posted(session, str(row["id"]), "SETTLE_CASH"),
         position=position.subscription_amount(session, row["id"]),
     )
     late = row["settled_at"] < clock.now() - timedelta(hours=get_settings().statement_grace_hours)
     verdict = compare(ours, [r.amount for r in theirs["SPONSOR"]], [r.amount for r in theirs["BANK"]], tolerance, late)
     sources = {
-        "transaction": str(ours.transaction), "ledger": str(ours.ledger) if ours.ledger is not None else None,
+        "transaction": str(ours.transaction),
+        "ledger": str(ours.ledger) if ours.ledger is not None else None,
         "position": str(ours.position) if ours.position is not None else None,
         "bank": [{"id": r.external_id, "amount": str(r.amount), "date": str(r.value_date)} for r in theirs["BANK"]],
         "sponsor": [
@@ -95,8 +103,14 @@ def preview(session: Session) -> dict:
     rows = []
     for row in transaction.in_state(session, State.RECONCILIATION_PENDING):
         verdict, sources = _look(session, row, external, tolerance)
-        rows.append({"reference": row["reference"], "outcome": verdict.outcome, "sources": sources,
-                     "breaks": [b[0] for b in verdict.breaks]})
+        rows.append(
+            {
+                "reference": row["reference"],
+                "outcome": verdict.outcome,
+                "sources": sources,
+                "breaks": [b[0] for b in verdict.breaks],
+            }
+        )
     return {"saved": False, "checked": len(rows), "results": rows}
 
 
@@ -110,9 +124,16 @@ def run(session: Session, actor: Principal = SYSTEM) -> dict:
     pending = transaction.in_state(session, State.RECONCILIATION_PENDING)
     last_file = session.scalar(select(func.max(ExternalRecord.received_at)))
     record = Run(
-        id=run_id, started_by=actor.subject, started_at=started, finished_at=started, tolerance=tolerance,
+        id=run_id,
+        started_by=actor.subject,
+        started_at=started,
+        finished_at=started,
+        tolerance=tolerance,
         cut_offs={"internal": started.isoformat(), "external": last_file.isoformat() if last_file else None},
-        checked=len(pending), matched=0, in_transit=0, breaks=0,
+        checked=len(pending),
+        matched=0,
+        in_transit=0,
+        breaks=0,
     )
     session.add(record)
     session.flush()
@@ -124,23 +145,39 @@ def run(session: Session, actor: Principal = SYSTEM) -> dict:
             counts["in_transit"] += 1
         elif verdict.outcome == "BREAK":
             for kind, expected, actual, detail in verdict.breaks:
-                counts["breaks"] += _open(session, run_id, row["id"], f"{row['id']}:{kind}:{detail}", kind, expected,
-                                          actual, detail, sources)
+                counts["breaks"] += _open(
+                    session, run_id, row["id"], f"{row['id']}:{kind}:{detail}", kind, expected, actual, detail, sources
+                )
         else:
             counts["matched"] += 1
-            emit(session, "TransactionReconciled", TransactionReconciled(run_id=run_id), aggregate_id=run_id,
-                 transaction_id=row["id"])
+            emit(
+                session,
+                "TransactionReconciled",
+                TransactionReconciled(run_id=run_id),
+                aggregate_id=run_id,
+                transaction_id=row["id"],
+            )
 
     counts["breaks"] += _unknown_external(session, run_id, external)
     counts["breaks"] += _position_totals(session, run_id)
     record.finished_at = clock.now()
     record.matched, record.in_transit, record.breaks = counts["matched"], counts["in_transit"], counts["breaks"]
-    emit(session, "ReconciliationCompleted",
-         ReconciliationCompleted(run_id=run_id, matched=counts["matched"], breaks=counts["breaks"]),
-         aggregate_id=run_id)
+    emit(
+        session,
+        "ReconciliationCompleted",
+        ReconciliationCompleted(run_id=run_id, matched=counts["matched"], breaks=counts["breaks"]),
+        aggregate_id=run_id,
+    )
     if len(pending) or counts["breaks"]:
-        audit.record(session, f"reconciliation:{run_id}", actor.subject, actor.role or "system", "reconciliation.run",
-                     checked=len(pending), **counts)
+        audit.record(
+            session,
+            f"reconciliation:{run_id}",
+            actor.subject,
+            actor.role or "system",
+            "reconciliation.run",
+            checked=len(pending),
+            **counts,
+        )
     session.flush()
     return {"id": run_id, "checked": len(pending), **counts}
 
@@ -152,11 +189,17 @@ def _unknown_external(session: Session, run_id: uuid.UUID, external: dict) -> in
         known = None
         with suppress(ValueError, NotFound):
             known = transaction.get(session, uuid.UUID(ref))
-        if known and known["settled_amount"] is not None:
-            continue
+        if known and (known["settled_amount"] is not None or known["state"] not in TERMINAL):
+            continue  # settled ones are matched above; ones still in progress may simply be ahead of us
         for r in [*sides["SPONSOR"], *sides["BANK"]]:
             opened += _open(
-                session, run_id, None, f"external:{r.source}:{r.external_id}", "UNMATCHED_EXTERNAL", None, r.amount,
+                session,
+                run_id,
+                None,
+                f"external:{r.source}:{r.external_id}",
+                "UNMATCHED_EXTERNAL",
+                None,
+                r.amount,
                 f"{r.source.title()} record {r.external_id} matches no settled transaction.",
                 {r.source.lower(): [{"id": r.external_id, "amount": str(r.amount), "date": str(r.value_date)}]},
             )
@@ -169,7 +212,13 @@ def _position_totals(session: Session, run_id: uuid.UUID) -> int:
         at_cost = ledger.interests_at_cost(session, account)
         if at_cost != funded:
             opened += _open(
-                session, run_id, None, f"position:{account}:{funded}:{at_cost}", "POSITION_MISMATCH", at_cost, funded,
+                session,
+                run_id,
+                None,
+                f"position:{account}:{funded}:{at_cost}",
+                "POSITION_MISMATCH",
+                at_cost,
+                funded,
                 f"Funded positions of {account} differ from interests at cost in the ledger.",
                 {"ledger": str(at_cost), "position": str(funded)},
             )
@@ -181,19 +230,35 @@ def _open(session, run_id, transaction_id, fingerprint, kind, expected, actual, 
     if known:
         return 0
     row = Break(
-        id=uuid.uuid4(), number=f"BRK-{session.scalar(text("SELECT nextval('recon.break_seq')"))}", run_id=run_id,
-        transaction_id=transaction_id, fingerprint=fingerprint, type=kind, expected=expected, actual=actual,
-        detail=detail, sources=sources, status="OPEN", opened_at=clock.now(),
+        id=uuid.uuid4(),
+        number=f"BRK-{session.scalar(text("SELECT nextval('recon.break_seq')"))}",
+        run_id=run_id,
+        transaction_id=transaction_id,
+        fingerprint=fingerprint,
+        type=kind,
+        expected=expected,
+        actual=actual,
+        detail=detail,
+        sources=sources,
+        status="OPEN",
+        opened_at=clock.now(),
     )
     session.add(row)
     session.flush()
     if transaction_id:
-        emit(session, "ReconciliationExceptionRaised",
-             ReconciliationExceptionRaised(break_id=row.id, break_type=kind), aggregate_id=row.id,
-             transaction_id=transaction_id)
+        emit(
+            session,
+            "ReconciliationExceptionRaised",
+            ReconciliationExceptionRaised(break_id=row.id, break_type=kind),
+            aggregate_id=row.id,
+            transaction_id=transaction_id,
+        )
     else:
-        session.add(Alert(severity="medium", category="reconciliation", message=f"{row.number}: {detail}",
-                          raised_at=clock.now()))
+        session.add(
+            Alert(
+                severity="medium", category="reconciliation", message=f"{row.number}: {detail}", raised_at=clock.now()
+            )
+        )
     return 1
 
 
@@ -205,7 +270,11 @@ def _get(session: Session, break_id: uuid.UUID) -> Break:
 
 
 def propose(
-    session: Session, actor: Principal, break_id: uuid.UUID, action: str, note: str,
+    session: Session,
+    actor: Principal,
+    break_id: uuid.UUID,
+    action: str,
+    note: str,
     assistant_run_id: uuid.UUID | None = None,
 ) -> dict:
     actor.require(Role.OPS_ANALYST, Role.OPS_MANAGER)
@@ -222,8 +291,16 @@ def propose(
         raise DomainError("Explain the resolution", code="note_required")
     row.status, row.action, row.note = "PROPOSED", action, note
     row.assistant_run_id, row.proposed_by, row.proposed_at = assistant_run_id, actor.subject, clock.now()
-    audit.record(session, f"break:{row.id}", actor.subject, actor.role, "break.proposed", action=action, note=note,
-                 assistant_run_id=assistant_run_id)
+    audit.record(
+        session,
+        f"break:{row.id}",
+        actor.subject,
+        actor.role,
+        "break.proposed",
+        action=action,
+        note=note,
+        assistant_run_id=assistant_run_id,
+    )
     session.flush()
     return view(session, row)
 
@@ -237,8 +314,14 @@ def decide(session: Session, actor: Principal, break_id: uuid.UUID, approve: boo
         raise Forbidden("A different person must approve the resolution", code="segregation_of_duties")
     actor.require_recent_code()
     row.decided_by, row.decided_at = actor.subject, clock.now()
-    audit.record(session, f"break:{row.id}", actor.subject, actor.role,
-                 "break.resolved" if approve else "break.returned", action=row.action)
+    audit.record(
+        session,
+        f"break:{row.id}",
+        actor.subject,
+        actor.role,
+        "break.resolved" if approve else "break.returned",
+        action=row.action,
+    )
     if not approve:
         row.status = "OPEN"
         session.flush()
@@ -248,14 +331,28 @@ def decide(session: Session, actor: Principal, break_id: uuid.UUID, approve: boo
     session.flush()
     if row.transaction_id:
         left = session.scalar(
-            select(func.count()).select_from(Break)
+            select(func.count())
+            .select_from(Break)
             .where(Break.transaction_id == row.transaction_id, Break.status != "RESOLVED")
         )
-        audit.record(session, f"transaction:{row.transaction_id}", actor.subject, actor.role, "break.resolved",
-                     number=row.number, action=row.action, note=row.note)
+        audit.record(
+            session,
+            f"transaction:{row.transaction_id}",
+            actor.subject,
+            actor.role,
+            "break.resolved",
+            number=row.number,
+            action=row.action,
+            note=row.note,
+        )
         if not left:
-            emit(session, "TransactionReconciled", TransactionReconciled(run_id=row.run_id), aggregate_id=row.id,
-                 transaction_id=row.transaction_id)
+            emit(
+                session,
+                "TransactionReconciled",
+                TransactionReconciled(run_id=row.run_id),
+                aggregate_id=row.id,
+                transaction_id=row.transaction_id,
+            )
     return view(session, row)
 
 
@@ -263,9 +360,9 @@ def _carry_out(session: Session, row: Break) -> None:
     """Outside records are marked, never rewritten, so the original line stays visible."""
     surplus = {(s.upper(), item["id"]) for s in ("sponsor", "bank") for item in row.sources.get(s) or []}
     records = [
-        r for r in session.scalars(
-            select(ExternalRecord).where(ExternalRecord.external_id.in_([i for _, i in surplus]))
-        ) if (r.source, r.external_id) in surplus and r.status == "ACTIVE"
+        r
+        for r in session.scalars(select(ExternalRecord).where(ExternalRecord.external_id.in_([i for _, i in surplus])))
+        if (r.source, r.external_id) in surplus and r.status == "ACTIVE"
     ]
     if row.action == "SPONSOR_CORRECTION":
         for r in records:
@@ -273,9 +370,15 @@ def _carry_out(session: Session, row: Break) -> None:
                 r.status = "CORRECTED"
                 session.add(
                     ExternalRecord(
-                        source=r.source, external_id=f"{r.external_id}/C", transaction_ref=r.transaction_ref,
-                        fund_code=r.fund_code, amount=row.expected, value_date=r.value_date, status="ACTIVE",
-                        channel="CORRECTION", received_at=clock.now(),
+                        source=r.source,
+                        external_id=f"{r.external_id}/C",
+                        transaction_ref=r.transaction_ref,
+                        fund_code=r.fund_code,
+                        amount=row.expected,
+                        value_date=r.value_date,
+                        status="ACTIVE",
+                        channel="CORRECTION",
+                        received_at=clock.now(),
                     )
                 )
     elif row.action == "DISCARD_EXTERNAL":
@@ -289,8 +392,25 @@ def _carry_out(session: Session, row: Break) -> None:
 
 def view(session: Session, row: Break) -> dict:
     reference = transaction.get(session, row.transaction_id)["reference"] if row.transaction_id else None
-    fields = ("id", "number", "transaction_id", "type", "expected", "actual", "detail", "sources", "status", "action",
-              "note", "assistant_run_id", "proposed_by", "proposed_at", "decided_by", "decided_at", "opened_at")
+    fields = (
+        "id",
+        "number",
+        "transaction_id",
+        "type",
+        "expected",
+        "actual",
+        "detail",
+        "sources",
+        "status",
+        "action",
+        "note",
+        "assistant_run_id",
+        "proposed_by",
+        "proposed_at",
+        "decided_by",
+        "decided_at",
+        "opened_at",
+    )
     gap = row.actual - row.expected if row.actual is not None and row.expected is not None else None
     return {**{f: getattr(row, f) for f in fields}, "transaction_reference": reference, "difference": gap}
 
@@ -321,19 +441,24 @@ def external_for(session: Session, ref: str) -> list[dict]:
         select(ExternalRecord).where(ExternalRecord.transaction_ref == ref).order_by(ExternalRecord.received_at)
     )
     return [
-        {k: getattr(r, k) for k in ("source", "external_id", "amount", "value_date", "status", "channel",
-                                    "received_at")}
+        {
+            k: getattr(r, k)
+            for k in ("source", "external_id", "amount", "value_date", "status", "channel", "received_at")
+        }
         for r in rows
     ]
 
 
 def matches(session: Session, limit: int = 100) -> list[dict]:
-    rows = session.scalars(
-        select(Match).join(Run, Run.id == Match.run_id).order_by(Run.started_at.desc()).limit(limit)
-    )
+    rows = session.scalars(select(Match).join(Run, Run.id == Match.run_id).order_by(Run.started_at.desc()).limit(limit))
     return [
-        {"transaction_id": m.transaction_id, "outcome": m.outcome, "sources": m.sources, "run_id": m.run_id,
-         "reference": transaction.get(session, m.transaction_id)["reference"]}
+        {
+            "transaction_id": m.transaction_id,
+            "outcome": m.outcome,
+            "sources": m.sources,
+            "run_id": m.run_id,
+            "reference": transaction.get(session, m.transaction_id)["reference"],
+        }
         for m in rows
     ]
 
@@ -343,15 +468,30 @@ def summary(session: Session) -> dict:
     by_type = session.execute(
         select(Break.type, func.count()).where(Break.status != "RESOLVED").group_by(Break.type)
     ).all()
-    outcomes = session.execute(select(Match.outcome, func.count(func.distinct(Match.transaction_id))).group_by(
-        Match.outcome)).all()
+    outcomes = session.execute(
+        select(Match.outcome, func.count(func.distinct(Match.transaction_id))).group_by(Match.outcome)
+    ).all()
     return {
         "runs": [
-            {k: getattr(r, k) for k in ("id", "started_by", "started_at", "finished_at", "checked", "matched",
-                                        "in_transit", "breaks", "tolerance", "cut_offs")}
+            {
+                k: getattr(r, k)
+                for k in (
+                    "id",
+                    "started_by",
+                    "started_at",
+                    "finished_at",
+                    "checked",
+                    "matched",
+                    "in_transit",
+                    "breaks",
+                    "tolerance",
+                    "cut_offs",
+                )
+            }
             for r in runs
         ],
-        "open_breaks": dict(by_type), "outcomes": dict(outcomes),
+        "open_breaks": dict(by_type),
+        "outcomes": dict(outcomes),
         "resolved": session.scalar(select(func.count()).select_from(Break).where(Break.status == "RESOLVED")),
     }
 
@@ -374,7 +514,19 @@ def file_already_loaded(session: Session, sha256: str) -> bool:
 def files(session: Session) -> list[dict]:
     rows = session.scalars(select(ExternalFile).order_by(ExternalFile.received_at.desc()).limit(50))
     return [
-        {k: getattr(r, k) for k in ("id", "filename", "sha256", "status", "record_count", "loaded_count",
-                                    "control_total", "problems", "received_at")}
+        {
+            k: getattr(r, k)
+            for k in (
+                "id",
+                "filename",
+                "sha256",
+                "status",
+                "record_count",
+                "loaded_count",
+                "control_total",
+                "problems",
+                "received_at",
+            )
+        }
         for r in rows
     ]

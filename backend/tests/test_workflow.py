@@ -34,9 +34,20 @@ def test_successful_subscription(flow):
         assert ledger.stored_balances_match_journals(s)
         assert audit.verify(s, f"transaction:{tid}")
         states = [x["to_state"] for x in transaction.timeline(s, tid)]
-    assert states == ["DRAFT", "SUBMITTED", "ELIGIBILITY_PENDING", "ELIGIBILITY_APPROVED", "FUNDING_PENDING",
-                      "FUNDING_RESERVED", "APPROVAL_PENDING", "APPROVED", "SETTLEMENT_PENDING", "SETTLED",
-                      "RECONCILIATION_PENDING", "RECONCILED"]
+    assert states == [
+        "DRAFT",
+        "SUBMITTED",
+        "ELIGIBILITY_PENDING",
+        "ELIGIBILITY_APPROVED",
+        "FUNDING_PENDING",
+        "FUNDING_RESERVED",
+        "APPROVAL_PENDING",
+        "APPROVED",
+        "SETTLEMENT_PENDING",
+        "SETTLED",
+        "RECONCILIATION_PENDING",
+        "RECONCILED",
+    ]
 
 
 def test_ineligible_investor_stops_and_can_be_closed(flow):
@@ -159,7 +170,10 @@ def test_segregation_of_duties(flow):
     tid = flow.submit(who, fund="CSD1", commitment="1000000")
     with session_scope() as s:
         assert approval.get(s, tid)["required_roles"] == [
-            "operations_manager", "compliance_officer", "finance_controller"]
+            "operations_manager",
+            "compliance_officer",
+            "finance_controller",
+        ]
     with session_scope() as s, pytest.raises(Forbidden):
         approval.decide(s, as_persona("priya"), tid, True, None)
     flow.approve(tid, "marcus")
@@ -205,8 +219,12 @@ def test_unknown_or_conflicting_sponsor_reply_is_refused(flow):
         sent = settlement.get(s, tid)
     with session_scope() as s, pytest.raises(DomainError) as error:
         settlement.record_reply(
-            s, settlement.SponsorReply(instruction_id=sent["id"], status="CONFIRMED", amount=D(1),
-                                       sponsor_reference="other"), "API")
+            s,
+            settlement.SponsorReply(
+                instruction_id=sent["id"], status="CONFIRMED", amount=D(1), sponsor_reference="other"
+            ),
+            "API",
+        )
     assert error.value.code == "reply_conflict"
 
 

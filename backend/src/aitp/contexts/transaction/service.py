@@ -50,7 +50,10 @@ consumer = Consumer("transaction")
 CENT = Decimal("0.01")
 # States where the workflow is mid-step. A cancel request waits for the next state that allows it.
 IN_MOTION = {
-    State.SUBMITTED, State.ELIGIBILITY_PENDING, State.ELIGIBILITY_APPROVED, State.FUNDING_PENDING,
+    State.SUBMITTED,
+    State.ELIGIBILITY_PENDING,
+    State.ELIGIBILITY_APPROVED,
+    State.FUNDING_PENDING,
     State.FUNDING_RESERVED,
 }
 
@@ -78,10 +81,32 @@ def _load(session: Session, transaction_id: uuid.UUID | None, lock: bool = False
 
 def view(row: Subscription) -> dict:
     fields = (
-        "id", "reference", "investor_id", "investor_account", "fund_code", "commitment", "amount_due", "settled_amount",
-        "settled_commitment", "currency", "agreement_signed", "makers", "state", "origin_state", "status_reason",
-        "undo_status", "touched_by_hand", "partial_proposed_by", "cancel_requested_by", "deadline_at",
-        "deadline_action", "created_at", "submitted_at", "settled_at", "updated_at", "correlation_id",
+        "id",
+        "reference",
+        "investor_id",
+        "investor_account",
+        "fund_code",
+        "commitment",
+        "amount_due",
+        "settled_amount",
+        "settled_commitment",
+        "currency",
+        "agreement_signed",
+        "makers",
+        "state",
+        "origin_state",
+        "status_reason",
+        "undo_status",
+        "touched_by_hand",
+        "partial_proposed_by",
+        "cancel_requested_by",
+        "deadline_at",
+        "deadline_action",
+        "created_at",
+        "submitted_at",
+        "settled_at",
+        "updated_at",
+        "correlation_id",
     )
     return {f: getattr(row, f) for f in fields}
 
@@ -96,9 +121,15 @@ def find_by_reference(session: Session, reference: str) -> dict | None:
 
 
 def search(
-    session: Session, *, states: list[str] | None = None, fund_code: str | None = None,
-    investor_id: uuid.UUID | None = None, text_query: str | None = None, minimum: Decimal | None = None,
-    limit: int = 50, offset: int = 0,
+    session: Session,
+    *,
+    states: list[str] | None = None,
+    fund_code: str | None = None,
+    investor_id: uuid.UUID | None = None,
+    text_query: str | None = None,
+    minimum: Decimal | None = None,
+    limit: int = 50,
+    offset: int = 0,
 ) -> tuple[list[dict], int]:
     query = select(Subscription)
     if states:
@@ -122,6 +153,10 @@ def search(
     return [view(r) for r in rows], total
 
 
+def list_all(session: Session) -> list[dict]:
+    return [view(r) for r in session.scalars(select(Subscription))]
+
+
 def timeline(session: Session, transaction_id: uuid.UUID) -> list[dict]:
     rows = session.scalars(
         select(StateChange).where(StateChange.transaction_id == transaction_id).order_by(StateChange.id)
@@ -141,8 +176,9 @@ def committed_totals(session: Session, investor_id: uuid.UUID, exclude: uuid.UUI
     """Commitments per fund, counting everything that is not rejected, cancelled or failed."""
     dead = [State.REJECTED, State.CANCELLED, State.FAILED, State.DRAFT, State.ELIGIBILITY_REJECTED]
     rows = session.execute(
-        select(Subscription.fund_code, func.sum(func.coalesce(Subscription.settled_commitment,
-                                                              Subscription.commitment)))
+        select(
+            Subscription.fund_code, func.sum(func.coalesce(Subscription.settled_commitment, Subscription.commitment))
+        )
         .where(Subscription.investor_id == investor_id, Subscription.id != exclude, Subscription.state.not_in(dead))
         .group_by(Subscription.fund_code)
     ).all()
@@ -160,8 +196,11 @@ def _apply(
     origin = State(row.origin_state) if row.origin_state else None
     step = find(source, trigger, origin)
     if step is None:
-        raise Conflict(f"A transaction in {source} cannot {trigger.replace('_', ' ')}", code="invalid_transition",
-                       state=source.value)
+        raise Conflict(
+            f"A transaction in {source} cannot {trigger.replace('_', ' ')}",
+            code="invalid_transition",
+            state=source.value,
+        )
     if actor is SYSTEM:
         if not step.system:
             raise Forbidden("This step needs a person")
@@ -179,13 +218,26 @@ def _apply(
     at = clock.now()
     session.add(
         StateChange(
-            transaction_id=row.id, from_state=source.value, to_state=step.target.value, trigger=trigger,
-            actor=actor.subject, actor_name=actor.name, reason=reason, at=at,
+            transaction_id=row.id,
+            from_state=source.value,
+            to_state=step.target.value,
+            trigger=trigger,
+            actor=actor.subject,
+            actor_name=actor.name,
+            reason=reason,
+            at=at,
         )
     )
     audit.record(
-        session, f"transaction:{row.id}", actor.subject, actor.role or "system", "transaction.moved",
-        from_state=source.value, to_state=step.target.value, trigger=trigger, reason=reason,
+        session,
+        f"transaction:{row.id}",
+        actor.subject,
+        actor.role or "system",
+        "transaction.moved",
+        from_state=source.value,
+        to_state=step.target.value,
+        trigger=trigger,
+        reason=reason,
     )
     session.flush()
     TRANSITIONS.labels(source.value, step.target.value).inc()
@@ -263,20 +315,49 @@ def create(session: Session, data: NewSubscription, actor: Principal) -> dict:
     number = session.scalar(text("SELECT nextval('txn.reference_seq')"))
     now = clock.now()
     row = Subscription(
-        id=uuid.uuid4(), reference=f"SUB-{number}", investor_id=data.investor_id,
-        investor_account=data.investor_account, fund_code=fund.code, commitment=data.commitment,
-        amount_due=(data.commitment * fund.initial_call_pct).quantize(CENT), currency=fund.currency,
-        agreement_signed=data.agreement_signed, makers=[actor.subject], state=State.DRAFT.value, undo_status="NONE",
-        touched_by_hand=False, evaluation_attempts=0, created_at=now, updated_at=now,
+        id=uuid.uuid4(),
+        reference=f"SUB-{number}",
+        investor_id=data.investor_id,
+        investor_account=data.investor_account,
+        fund_code=fund.code,
+        commitment=data.commitment,
+        amount_due=(data.commitment * fund.initial_call_pct).quantize(CENT),
+        currency=fund.currency,
+        agreement_signed=data.agreement_signed,
+        makers=[actor.subject],
+        state=State.DRAFT.value,
+        undo_status="NONE",
+        touched_by_hand=False,
+        evaluation_attempts=0,
+        created_at=now,
+        updated_at=now,
         correlation_id=correlation_id.get() or uuid.uuid4().hex,
     )
     _set_deadline(row)
     session.add(row)
     session.flush()
-    session.add(StateChange(transaction_id=row.id, from_state=None, to_state="DRAFT", trigger="create",
-                            actor=actor.subject, actor_name=actor.name, reason=None, at=now))
-    audit.record(session, f"transaction:{row.id}", actor.subject, actor.role, "transaction.created",
-                 commitment=row.commitment, fund=row.fund_code, account=row.investor_account)
+    session.add(
+        StateChange(
+            transaction_id=row.id,
+            from_state=None,
+            to_state="DRAFT",
+            trigger="create",
+            actor=actor.subject,
+            actor_name=actor.name,
+            reason=None,
+            at=now,
+        )
+    )
+    audit.record(
+        session,
+        f"transaction:{row.id}",
+        actor.subject,
+        actor.role,
+        "transaction.created",
+        commitment=row.commitment,
+        fund=row.fund_code,
+        account=row.investor_account,
+    )
     session.flush()
     return view(row)
 
@@ -377,14 +458,26 @@ def accept_partial(session: Session, transaction_id: uuid.UUID, actor: Principal
     if not row.partial_proposed_by:
         actor.require(Role.SETTLEMENT)
         row.partial_proposed_by = actor.subject
-        audit.record(session, f"transaction:{row.id}", actor.subject, actor.role, "partial.proposed",
-                     amount=reply["confirmed_amount"])
+        audit.record(
+            session,
+            f"transaction:{row.id}",
+            actor.subject,
+            actor.role,
+            "partial.proposed",
+            amount=reply["confirmed_amount"],
+        )
     else:
         actor.require(Role.OPS_MANAGER)
         if actor.subject == row.partial_proposed_by:
             raise Forbidden("A different person must confirm", code="segregation_of_duties")
-        audit.record(session, f"transaction:{row.id}", actor.subject, actor.role, "partial.accepted",
-                     amount=reply["confirmed_amount"])
+        audit.record(
+            session,
+            f"transaction:{row.id}",
+            actor.subject,
+            actor.role,
+            "partial.accepted",
+            amount=reply["confirmed_amount"],
+        )
         _settle(session, row, reply["confirmed_amount"], None)
     session.flush()
     return view(row)
@@ -395,21 +488,40 @@ def accept_partial(session: Session, transaction_id: uuid.UUID, actor: Principal
 
 def _start_checks(session: Session, row: Subscription, cause: Envelope | None = None) -> None:
     row.evaluation_attempts += 1
-    emit(session, "EvaluateEligibility", EvaluateEligibility(attempt=row.evaluation_attempts), aggregate_id=row.id,
-         transaction_id=row.id, cause=cause)
+    emit(
+        session,
+        "EvaluateEligibility",
+        EvaluateEligibility(attempt=row.evaluation_attempts),
+        aggregate_id=row.id,
+        transaction_id=row.id,
+        cause=cause,
+    )
 
 
 def _request_funds(session: Session, row: Subscription, cause: Envelope | None = None) -> None:
-    emit(session, "ReserveFunds", ReserveFunds(investor_account=row.investor_account, amount=row.amount_due),
-         aggregate_id=row.id, transaction_id=row.id, cause=cause)
+    emit(
+        session,
+        "ReserveFunds",
+        ReserveFunds(investor_account=row.investor_account, amount=row.amount_due),
+        aggregate_id=row.id,
+        transaction_id=row.id,
+        cause=cause,
+    )
 
 
 def _send_instruction(session: Session, row: Subscription, by: str) -> None:
     emit(
-        session, "SendSettlementInstruction",
-        SendSettlementInstruction(amount=row.amount_due, commitment=row.commitment, fund_code=row.fund_code,
-                                  investor_account=row.investor_account, instructed_by=by),
-        aggregate_id=row.id, transaction_id=row.id,
+        session,
+        "SendSettlementInstruction",
+        SendSettlementInstruction(
+            amount=row.amount_due,
+            commitment=row.commitment,
+            fund_code=row.fund_code,
+            investor_account=row.investor_account,
+            instructed_by=by,
+        ),
+        aggregate_id=row.id,
+        transaction_id=row.id,
     )
 
 
@@ -419,27 +531,41 @@ def _settle(session: Session, row: Subscription, amount: Decimal, cause: Envelop
     left = row.amount_due - amount
     journals = [
         JournalSpec(
-            purpose="SETTLE_CASH", description="Pay sponsor (simulated)",
-            lines=[Line(account=chart.payable(row.fund_code), side="D", amount=amount),
-                   Line(account=chart.BANK, side="C", amount=amount)],
+            purpose="SETTLE_CASH",
+            description="Pay sponsor (simulated)",
+            lines=[
+                Line(account=chart.payable(row.fund_code), side="D", amount=amount),
+                Line(account=chart.BANK, side="C", amount=amount),
+            ],
         ),
         JournalSpec(
-            purpose="RECORD_INTEREST", description="Record fund interest at cost",
-            lines=[Line(account=chart.interests_held(row.fund_code), side="D", amount=amount),
-                   Line(account=chart.interests_owed(row.investor_account), side="C", amount=amount)],
+            purpose="RECORD_INTEREST",
+            description="Record fund interest at cost",
+            lines=[
+                Line(account=chart.interests_held(row.fund_code), side="D", amount=amount),
+                Line(account=chart.interests_owed(row.investor_account), side="C", amount=amount),
+            ],
         ),
     ]
     if left > 0:
         journals.append(
             JournalSpec(
-                purpose="RETURN_REMAINDER", description="Return cash the sponsor did not accept",
-                lines=[Line(account=chart.payable(row.fund_code), side="D", amount=left),
-                       Line(account=chart.available(row.investor_account), side="C", amount=left)],
+                purpose="RETURN_REMAINDER",
+                description="Return cash the sponsor did not accept",
+                lines=[
+                    Line(account=chart.payable(row.fund_code), side="D", amount=left),
+                    Line(account=chart.available(row.investor_account), side="C", amount=left),
+                ],
             )
         )
-    emit(session, "PostJournals",
-         PostJournals(reference=str(row.id), journals=journals, effective_date=clock.today()),
-         aggregate_id=row.id, transaction_id=row.id, cause=cause)
+    emit(
+        session,
+        "PostJournals",
+        PostJournals(reference=str(row.id), journals=journals, effective_date=clock.today()),
+        aggregate_id=row.id,
+        transaction_id=row.id,
+        cause=cause,
+    )
 
 
 def _undo(session: Session, row: Subscription, cause: Envelope | None = None) -> None:
@@ -448,13 +574,19 @@ def _undo(session: Session, row: Subscription, cause: Envelope | None = None) ->
         return
     journals = [
         JournalSpec(purpose=f"REVERSE_{p}", description=f"Undo {p.lower()} journal", reverses_purpose=p)
-        for p in ("INSTRUCT", "RESERVE") if ledger.amount_posted(session, str(row.id), p)
+        for p in ("INSTRUCT", "RESERVE")
+        if ledger.amount_posted(session, str(row.id), p)
     ]
     if journals:
         row.undo_status = "PENDING"
-        emit(session, "PostJournals",
-             PostJournals(reference=str(row.id), journals=journals, effective_date=clock.today()),
-             aggregate_id=row.id, transaction_id=row.id, cause=cause)
+        emit(
+            session,
+            "PostJournals",
+            PostJournals(reference=str(row.id), journals=journals, effective_date=clock.today()),
+            aggregate_id=row.id,
+            transaction_id=row.id,
+            cause=cause,
+        )
 
 
 def _exception(session: Session, row: Subscription, reason: str, category: str) -> None:
@@ -506,8 +638,13 @@ def on_reserved(session: Session, event: Envelope) -> None:
         _apply(session, row, "cancel", SYSTEM, f"Cancel requested by {row.cancel_requested_by}")
         _undo(session, row, event)
         return
-    emit(session, "RequestApproval", RequestApproval(amount=row.commitment, makers=row.makers), aggregate_id=row.id,
-         cause=event)
+    emit(
+        session,
+        "RequestApproval",
+        RequestApproval(amount=row.commitment, makers=row.makers),
+        aggregate_id=row.id,
+        cause=event,
+    )
 
 
 @consumer.on("FundingFailed")
@@ -538,15 +675,25 @@ def on_confirmed(session: Session, event: Envelope) -> None:
     payload: SettlementConfirmed = event.typed()
     row = _locked(session, event)
     if row.state != State.SETTLEMENT_PENDING:
-        audit.record(session, f"transaction:{row.id}", "system", "system", "event.ignored",
-                     event_type=event.event_type, event_id=event.event_id, state=row.state)
+        audit.record(
+            session,
+            f"transaction:{row.id}",
+            "system",
+            "system",
+            "event.ignored",
+            event_type=event.event_type,
+            event_id=event.event_id,
+            state=row.state,
+        )
         return
     if payload.confirmed == row.amount_due:
         _settle(session, row, payload.confirmed, event)
     else:
         _exception(
-            session, row,
-            f"Sponsor accepted ${payload.confirmed:,.2f} of ${row.amount_due:,.2f}.", "partial_settlement",
+            session,
+            row,
+            f"Sponsor accepted ${payload.confirmed:,.2f} of ${row.amount_due:,.2f}.",
+            "partial_settlement",
         )
 
 
@@ -576,12 +723,18 @@ def on_posted(session: Session, event: Envelope) -> None:
         row.settled_at = clock.now()
         assert row.settled_amount is not None and row.settled_commitment is not None
         emit(
-            session, "TransactionSettled",
+            session,
+            "TransactionSettled",
             TransactionSettled(
-                amount=row.settled_amount, commitment=row.settled_commitment, fund_code=row.fund_code,
-                investor_id=row.investor_id, investor_account=row.investor_account, trade_date=clock.today(),
+                amount=row.settled_amount,
+                commitment=row.settled_commitment,
+                fund_code=row.fund_code,
+                investor_id=row.investor_id,
+                investor_account=row.investor_account,
+                trade_date=clock.today(),
             ),
-            aggregate_id=row.id, cause=event,
+            aggregate_id=row.id,
+            cause=event,
         )
     elif "REVERSE_RESERVE" in payload.purposes:
         row = _locked(session, event)
@@ -639,7 +792,9 @@ def run_deadlines(session: Session, limit: int = 50) -> int:
     """Called on a timer by the worker."""
     rows = list(
         session.scalars(
-            select(Subscription).where(Subscription.deadline_at <= clock.now()).limit(limit)
+            select(Subscription)
+            .where(Subscription.deadline_at <= clock.now())
+            .limit(limit)
             .with_for_update(skip_locked=True)
         )
     )

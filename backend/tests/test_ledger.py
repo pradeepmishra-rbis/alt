@@ -1,3 +1,4 @@
+import contextlib
 import uuid
 from decimal import Decimal as D
 
@@ -24,8 +25,11 @@ def command(reference, *specs):
 
 
 def spec(purpose, debit, credit, amount):
-    return JournalSpec(purpose=purpose, description="test", lines=[
-        Line(account=debit, side="D", amount=D(amount)), Line(account=credit, side="C", amount=D(amount))])
+    return JournalSpec(
+        purpose=purpose,
+        description="test",
+        lines=[Line(account=debit, side="D", amount=D(amount)), Line(account=credit, side="C", amount=D(amount))],
+    )
 
 
 def post(cmd):
@@ -34,8 +38,14 @@ def post(cmd):
 
 
 def test_unbalanced_journal_is_refused():
-    bad = JournalSpec(purpose="X", description="x", lines=[
-        Line(account=chart.BANK, side="D", amount=D(10)), Line(account=chart.available("U1"), side="C", amount=D(9))])
+    bad = JournalSpec(
+        purpose="X",
+        description="x",
+        lines=[
+            Line(account=chart.BANK, side="D", amount=D(10)),
+            Line(account=chart.available("U1"), side="C", amount=D(9)),
+        ],
+    )
     with pytest.raises(DomainError):
         post(command("unbalanced", bad))
 
@@ -47,16 +57,24 @@ def test_database_refuses_an_unbalanced_journal_even_without_the_service(owner_d
         owner_db.execute(
             "INSERT INTO ledger.journal (id,reference,purpose,description,currency,posting_date,effective_date,"
             "posted_at,content_hash,event_id,correlation_id) VALUES (%s,'raw','RAW','x','USD',now(),now(),now(),"
-            "'h',%s,'c')", (jid, uuid.uuid4()))
+            "'h',%s,'c')",
+            (jid, uuid.uuid4()),
+        )
         owner_db.execute("INSERT INTO ledger.journal_line VALUES (%s,1,'T1','D',5),(%s,2,'T1','C',4)", (jid, jid))
         owner_db.commit()
 
 
-@pytest.mark.parametrize("statement", [
-    "UPDATE ledger.journal SET description = 'changed'", "DELETE FROM ledger.journal",
-    "UPDATE ledger.journal_line SET amount = 1", "DELETE FROM ledger.journal_line", "TRUNCATE ledger.journal CASCADE",
-    "UPDATE platform.audit SET actor = 'nobody'",
-])
+@pytest.mark.parametrize(
+    "statement",
+    [
+        "UPDATE ledger.journal SET description = 'changed'",
+        "DELETE FROM ledger.journal",
+        "UPDATE ledger.journal_line SET amount = 1",
+        "DELETE FROM ledger.journal_line",
+        "TRUNCATE ledger.journal CASCADE",
+        "UPDATE platform.audit SET actor = 'nobody'",
+    ],
+)
 def test_posted_records_cannot_change_even_for_the_owner(owner_db, statement):
     post(command(f"imm-{uuid.uuid4()}", spec("DEPOSIT", chart.BANK, chart.available("IMM"), 5)))
     with session_scope() as s:
@@ -96,8 +114,13 @@ def test_same_key_with_a_different_amount_is_refused():
 def test_group_of_journals_posts_together_or_not_at_all():
     ref, acct = f"atomic-{uuid.uuid4()}", f"A{uuid.uuid4().hex[:6]}"
     with pytest.raises(ledger.Refused):
-        post(command(ref, spec("ONE", chart.BANK, chart.available(acct), 10),
-                     spec("TWO", chart.available(acct), chart.reserved(acct), 11)))
+        post(
+            command(
+                ref,
+                spec("ONE", chart.BANK, chart.available(acct), 10),
+                spec("TWO", chart.available(acct), chart.reserved(acct), 11),
+            )
+        )
     with session_scope() as s:
         assert ledger.journal_count(s, ref) == 0
         assert ledger.available_cash(s, acct) == 0
@@ -136,17 +159,20 @@ def test_two_requests_racing_for_the_same_cash():
 
 
 @settings(max_examples=40, deadline=None)
-@given(st.lists(st.tuples(st.sampled_from(["in", "hold", "free"]), st.decimals("0.01", "9999.99", places=2)),
-                min_size=1, max_size=8))
+@given(
+    st.lists(
+        st.tuples(st.sampled_from(["in", "hold", "free"]), st.decimals("0.01", "9999.99", places=2)),
+        min_size=1,
+        max_size=8,
+    )
+)
 def test_any_sequence_keeps_the_books_even(steps):
     acct = f"P{uuid.uuid4().hex[:8]}"
     a, r = chart.available(acct), chart.reserved(acct)
     pairs = {"in": (chart.BANK, a), "hold": (a, r), "free": (r, a)}
     for n, (kind, amount) in enumerate(steps):
-        try:
+        with contextlib.suppress(ledger.Refused):
             post(command(f"{acct}-{n}", spec("STEP", *pairs[kind], amount)))
-        except ledger.Refused:
-            pass
     with session_scope() as s:
         cash = ledger.cash(s, acct)
         assert cash["available"] >= 0 and cash["reserved"] >= 0
@@ -156,8 +182,10 @@ def test_any_sequence_keeps_the_books_even(steps):
 
 def test_manual_adjustment_needs_two_people(flow):
     who = flow.new_investor()
-    lines = [Line(account=chart.BANK, side="D", amount=D(5)),
-             Line(account=chart.available(who.accounts[0]["number"]), side="C", amount=D(5))]
+    lines = [
+        Line(account=chart.BANK, side="D", amount=D(5)),
+        Line(account=chart.available(who.accounts[0]["number"]), side="C", amount=D(5)),
+    ]
     with session_scope() as s:
         request = ledger.request_adjustment(s, as_persona("priya"), reason="Rounding", lines=lines)
     with session_scope() as s, pytest.raises(Forbidden):

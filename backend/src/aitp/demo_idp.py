@@ -62,14 +62,21 @@ def one_time_code(user: str, at: float | None = None) -> str:
     counter = int((at or time.time()) // 30)
     digest = hmac.new(_secret(user), struct.pack(">Q", counter), hashlib.sha1).digest()
     start = digest[-1] & 15
-    return f"{(struct.unpack('>I', digest[start:start + 4])[0] & 0x7FFFFFFF) % 1_000_000:06d}"
+    return f"{(struct.unpack('>I', digest[start : start + 4])[0] & 0x7FFFFFFF) % 1_000_000:06d}"
 
 
 def issue(subject: str, name: str, roles: list[str], investor_id: str | None = None, otp: bool = False) -> str:
     settings, now = get_settings(), int(time.time())
     claims = {
-        "iss": settings.oidc_issuer, "aud": settings.oidc_audience, "sub": subject, "name": name, "roles": roles,
-        "iat": now, "exp": now + TOKEN_SECONDS, "auth_time": now, "jti": uuid.uuid4().hex,
+        "iss": settings.oidc_issuer,
+        "aud": settings.oidc_audience,
+        "sub": subject,
+        "name": name,
+        "roles": roles,
+        "iat": now,
+        "exp": now + TOKEN_SECONDS,
+        "auth_time": now,
+        "jti": uuid.uuid4().hex,
         "amr": ["pwd", "otp"] if otp else ["pwd"],
     }
     if investor_id:
@@ -81,9 +88,12 @@ def issue(subject: str, name: str, roles: list[str], investor_id: str | None = N
 def metadata() -> dict:
     issuer = get_settings().oidc_issuer
     return {
-        "issuer": issuer, "jwks_uri": f"{issuer}/jwks", "token_endpoint": f"{issuer}/token",
+        "issuer": issuer,
+        "jwks_uri": f"{issuer}/jwks",
+        "token_endpoint": f"{issuer}/token",
         "grant_types_supported": ["client_credentials", "urn:aitp:demo-persona"],
-        "id_token_signing_alg_values_supported": ["RS256"], "subject_types_supported": ["public"],
+        "id_token_signing_alg_values_supported": ["RS256"],
+        "subject_types_supported": ["public"],
         "response_types_supported": [],
     }
 
@@ -94,8 +104,9 @@ def jwks() -> dict:
         return base64.urlsafe_b64encode(value.to_bytes((value.bit_length() + 7) // 8, "big")).rstrip(b"=").decode()
 
     public = KEY.public_key().public_numbers()
-    return {"keys": [{"kty": "RSA", "use": "sig", "alg": "RS256", "kid": KID, "n": number(public.n),
-                      "e": number(public.e)}]}
+    return {
+        "keys": [{"kty": "RSA", "use": "sig", "alg": "RS256", "kid": KID, "n": number(public.n), "e": number(public.e)}]
+    }
 
 
 @app.get("/personas")
@@ -112,8 +123,11 @@ def authenticator(user: str) -> dict:
 
 @app.post("/token")
 def token(
-    grant_type: Annotated[str, Form()], persona: Annotated[str, Form()] = "", code: Annotated[str, Form()] = "",
-    client_id: Annotated[str, Form()] = "", client_secret: Annotated[str, Form()] = "",
+    grant_type: Annotated[str, Form()],
+    persona: Annotated[str, Form()] = "",
+    code: Annotated[str, Form()] = "",
+    client_id: Annotated[str, Form()] = "",
+    client_secret: Annotated[str, Form()] = "",
 ) -> dict:
     if grant_type == "client_credentials":
         known = CLIENTS.get(client_id)

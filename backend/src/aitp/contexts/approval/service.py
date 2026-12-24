@@ -36,13 +36,21 @@ def open_request(session: Session, event: Envelope) -> None:
     if session.scalar(select(ApprovalRequest).where(ApprovalRequest.transaction_id == event.transaction_id)):
         return
     row = ApprovalRequest(
-        id=uuid.uuid4(), transaction_id=event.transaction_id, amount=command.amount, makers=command.makers,
-        required_roles=required_roles(command.amount), status="OPEN", created_at=clock.now(),
+        id=uuid.uuid4(),
+        transaction_id=event.transaction_id,
+        amount=command.amount,
+        makers=command.makers,
+        required_roles=required_roles(command.amount),
+        status="OPEN",
+        created_at=clock.now(),
     )
     session.add(row)
     emit(
-        session, "ApprovalRequested", ApprovalRequested(request_id=row.id, required_roles=row.required_roles),
-        aggregate_id=row.id, cause=event,
+        session,
+        "ApprovalRequested",
+        ApprovalRequested(request_id=row.id, required_roles=row.required_roles),
+        aggregate_id=row.id,
+        cause=event,
     )
 
 
@@ -81,13 +89,23 @@ def decide(
 
     row.decisions.append(
         ApprovalDecision(
-            role=role, decided_by=actor.subject, decided_by_name=actor.name, on_behalf_of=behalf, approved=approve,
-            reason=reason, at=clock.now(),
+            role=role,
+            decided_by=actor.subject,
+            decided_by_name=actor.name,
+            on_behalf_of=behalf,
+            approved=approve,
+            reason=reason,
+            at=clock.now(),
         )
     )
     audit.record(
-        session, f"transaction:{transaction_id}", actor.subject, role,
-        "approval.given" if approve else "approval.refused", reason=reason, on_behalf_of=behalf,
+        session,
+        f"transaction:{transaction_id}",
+        actor.subject,
+        role,
+        "approval.given" if approve else "approval.refused",
+        reason=reason,
+        on_behalf_of=behalf,
     )
     if not approve:
         row.status = "REJECTED"
@@ -95,9 +113,11 @@ def decide(
         row.status = "APPROVED"
     if row.status != "OPEN":
         emit(
-            session, "TransactionApproved" if approve else "TransactionRejected",
+            session,
+            "TransactionApproved" if approve else "TransactionRejected",
             ApprovalOutcome(request_id=row.id, decided_by=actor.subject, reason=reason),
-            aggregate_id=row.id, transaction_id=transaction_id,
+            aggregate_id=row.id,
+            transaction_id=transaction_id,
         )
     session.flush()
     return row
@@ -134,11 +154,15 @@ def get(session: Session, transaction_id: uuid.UUID) -> dict | None:
     if row is None:
         return None
     return {
-        "status": row.status, "required_roles": row.required_roles, "waiting_for": _outstanding(row),
+        "status": row.status,
+        "required_roles": row.required_roles,
+        "waiting_for": _outstanding(row),
         "created_at": row.created_at,
         "decisions": [
-            {k: getattr(d, k) for k in ("role", "decided_by", "decided_by_name", "on_behalf_of", "approved", "reason",
-                                        "at")}
+            {
+                k: getattr(d, k)
+                for k in ("role", "decided_by", "decided_by_name", "on_behalf_of", "approved", "reason", "at")
+            }
             for d in row.decisions
         ],
     }
@@ -151,7 +175,16 @@ def delegate(session: Session, actor: Principal, role: str, to_user: str, starts
         raise DomainError("Delegate to someone else, for at most 30 days")
     row = Delegation(role=role, from_user=actor.subject, to_user=to_user, starts=starts, ends=ends)
     session.add(row)
-    audit.record(session, f"user:{actor.subject}", actor.subject, actor.role, "approval.delegated", delegated_role=role,
-                 to=to_user, starts=starts, ends=ends)
+    audit.record(
+        session,
+        f"user:{actor.subject}",
+        actor.subject,
+        actor.role,
+        "approval.delegated",
+        delegated_role=role,
+        to=to_user,
+        starts=starts,
+        ends=ends,
+    )
     session.flush()
     return row

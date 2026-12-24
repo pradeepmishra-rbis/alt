@@ -81,7 +81,11 @@ def verify_token(token: str) -> Principal:
     try:
         key = _jwks(settings.oidc_jwks_url).get_signing_key_from_jwt(token)
         claims = jwt.decode(
-            token, key.key, algorithms=["RS256"], audience=settings.oidc_audience, issuer=settings.oidc_issuer,
+            token,
+            key.key,
+            algorithms=["RS256"],
+            audience=settings.oidc_audience,
+            issuer=settings.oidc_issuer,
             options={"require": ["exp", "iat", "sub"]},
         )
     except jwt.PyJWTError as error:
@@ -90,9 +94,12 @@ def verify_token(token: str) -> Principal:
     if Role.INVESTOR in roles and (not claims.get("investor_id") or len(roles) > 1):
         raise Unauthorized("Investor tokens must carry one investor and no staff role")
     return Principal(
-        subject=claims["sub"], name=claims.get("name", claims["sub"]), roles=roles,
+        subject=claims["sub"],
+        name=claims.get("name", claims["sub"]),
+        roles=roles,
         investor_id=claims.get("investor_id"),
-        strong_auth_at=claims.get("auth_time") if "otp" in claims.get("amr", []) else None, token=token,
+        strong_auth_at=claims.get("auth_time") if "otp" in claims.get("amr", []) else None,
+        token=token,
     )
 
 

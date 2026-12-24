@@ -48,8 +48,12 @@ def handle_once(consumer: Consumer, envelope: Envelope) -> str:
         first = session.scalar(
             insert(Inbox)
             .values(
-                consumer=consumer.name, event_id=envelope.event_id, event_type=envelope.event_type,
-                transaction_id=envelope.transaction_id, processed_at=clock.now(), duplicates_ignored=0,
+                consumer=consumer.name,
+                event_id=envelope.event_id,
+                event_type=envelope.event_type,
+                transaction_id=envelope.transaction_id,
+                processed_at=clock.now(),
+                duplicates_ignored=0,
             )
             .on_conflict_do_nothing()
             .returning(Inbox.event_id)
@@ -75,7 +79,8 @@ def deliver(consumer: Consumer, envelope: Envelope) -> str:
     try:
         with (
             tracer.start_as_current_span(
-                f"{consumer.name} {envelope.event_type}", context=context_from(envelope.headers),
+                f"{consumer.name} {envelope.event_type}",
+                context=context_from(envelope.headers),
                 kind=trace.SpanKind.CONSUMER,
                 attributes={"aitp.transaction_id": str(envelope.transaction_id or "")},
             ),
@@ -103,22 +108,32 @@ def deliver(consumer: Consumer, envelope: Envelope) -> str:
 def _bury(consumer: Consumer, envelope: Envelope, error: Exception, attempts: int) -> None:
     with session_scope() as session:
         letter = DeadLetter(
-            consumer=consumer.name, event_id=envelope.event_id, event_type=envelope.event_type,
-            transaction_id=envelope.transaction_id, envelope=envelope.model_dump(mode="json"),
-            error=f"{type(error).__name__}: {error}"[:2000], attempts=attempts, failed_at=clock.now(),
+            consumer=consumer.name,
+            event_id=envelope.event_id,
+            event_type=envelope.event_type,
+            transaction_id=envelope.transaction_id,
+            envelope=envelope.model_dump(mode="json"),
+            error=f"{type(error).__name__}: {error}"[:2000],
+            attempts=attempts,
+            failed_at=clock.now(),
         )
         session.add(letter)
         session.add(
             Alert(
-                severity="high", category="dead_letter", transaction_id=envelope.transaction_id, raised_at=clock.now(),
+                severity="high",
+                category="dead_letter",
+                transaction_id=envelope.transaction_id,
+                raised_at=clock.now(),
                 message=f"{envelope.event_type} could not be handled by {consumer.name} after {attempts} attempts.",
             )
         )
         if envelope.transaction_id and envelope.event_type != "ProcessingFailed":
             emit(
-                session, "ProcessingFailed",
+                session,
+                "ProcessingFailed",
                 ProcessingFailed(consumer=consumer.name, failed_type=envelope.event_type, error=str(error)[:500]),
-                aggregate_id=envelope.aggregate_id, cause=envelope,
+                aggregate_id=envelope.aggregate_id,
+                cause=envelope,
             )
 
 
@@ -127,7 +142,10 @@ def publish_batch(send: Callable[[Envelope], None], flush: Callable[[], None] = 
     with session_scope() as session:
         rows = list(
             session.scalars(
-                select(Outbox).where(Outbox.published_at.is_(None)).order_by(Outbox.id).limit(limit)
+                select(Outbox)
+                .where(Outbox.published_at.is_(None))
+                .order_by(Outbox.id)
+                .limit(limit)
                 .with_for_update(skip_locked=True)
             )
         )

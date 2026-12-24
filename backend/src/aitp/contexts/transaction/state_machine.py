@@ -74,13 +74,20 @@ TRANSITIONS: tuple[Transition, ...] = (
     *(
         _t(S.EXCEPTION, origin, "retry", {Role.OPS_MANAGER}, system=False, origins={origin})
         for origin in (
-            S.ELIGIBILITY_PENDING, S.FUNDING_PENDING, S.APPROVED, S.SETTLEMENT_PENDING, S.RECONCILIATION_PENDING,
+            S.ELIGIBILITY_PENDING,
+            S.FUNDING_PENDING,
+            S.APPROVED,
+            S.SETTLEMENT_PENDING,
+            S.RECONCILIATION_PENDING,
         )
     ),
     _t(S.EXCEPTION, S.SETTLED, "partial_settled", origins={S.SETTLEMENT_PENDING}),
     _t(S.EXCEPTION, S.RECONCILED, "break_resolved", origins={S.RECONCILIATION_PENDING}),
     _t(
-        S.EXCEPTION, S.FAILED, "abandon", {Role.OPS_MANAGER},
+        S.EXCEPTION,
+        S.FAILED,
+        "abandon",
+        {Role.OPS_MANAGER},
         origins={S.ELIGIBILITY_PENDING, S.FUNDING_PENDING, S.APPROVED, S.SETTLEMENT_PENDING},
     ),
 )

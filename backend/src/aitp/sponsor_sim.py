@@ -54,8 +54,12 @@ class SponsorBook:
             return None, 0
         reference = f"SPN-{key[:8].upper()}"
         if mode == "reject":
-            return {"instruction_id": key, "status": "REJECTED", "sponsor_reference": reference,
-                    "reason": "Investor cap reached for this closing"}, 1
+            return {
+                "instruction_id": key,
+                "status": "REJECTED",
+                "sponsor_reference": reference,
+                "reason": "Investor cap reached for this closing",
+            }, 1
         amount = (order.amount * Decimal("0.8")).quantize(Decimal("0.01")) if mode == "partial" else order.amount
         if not repeat:
             reported = amount - Decimal("250") if mode == "mismatch" else amount
@@ -66,8 +70,14 @@ class SponsorBook:
 
     def _record(self, source: str, external_id: str, order: SponsorOrder, amount: Decimal) -> None:
         self.records.append(
-            {"source": source, "external_id": external_id, "transaction_ref": str(order.transaction_id),
-             "fund_code": order.fund_code, "amount": str(amount), "value_date": datetime.now(UTC).date().isoformat()}
+            {
+                "source": source,
+                "external_id": external_id,
+                "transaction_ref": str(order.transaction_id),
+                "fund_code": order.fund_code,
+                "amount": str(amount),
+                "value_date": datetime.now(UTC).date().isoformat(),
+            }
         )
 
 
@@ -78,8 +88,9 @@ app = FastAPI(title="Simulated fund sponsor", version="1.0", description="Synthe
 
 
 @app.post("/oauth/token")
-def token(grant_type: Annotated[str, Form()], client_id: Annotated[str, Form()],
-          client_secret: Annotated[str, Form()]) -> dict:
+def token(
+    grant_type: Annotated[str, Form()], client_id: Annotated[str, Form()], client_secret: Annotated[str, Form()]
+) -> dict:
     known = hmac.compare_digest(client_id, CLIENT_ID) and hmac.compare_digest(client_secret, CLIENT_SECRET)
     if grant_type != "client_credentials" or not known:
         raise HTTPException(401, "invalid_client")
@@ -131,13 +142,25 @@ def answer(reply: dict, times: int) -> None:
     for _ in range(times):
         for attempt in range(8):
             try:
-                access = httpx.post(
-                    f"{IDENTITY}/token", timeout=5,
-                    data={"grant_type": "client_credentials", "client_id": "sponsor-simulator",
-                          "client_secret": "local-demo-only"},
-                ).raise_for_status().json()["access_token"]
-                httpx.post(f"{PLATFORM}/api/v1/partner/settlement-replies", json=reply, timeout=5,
-                           headers={"authorization": f"Bearer {access}"}).raise_for_status()
+                access = (
+                    httpx.post(
+                        f"{IDENTITY}/token",
+                        timeout=5,
+                        data={
+                            "grant_type": "client_credentials",
+                            "client_id": "sponsor-simulator",
+                            "client_secret": "local-demo-only",
+                        },
+                    )
+                    .raise_for_status()
+                    .json()["access_token"]
+                )
+                httpx.post(
+                    f"{PLATFORM}/api/v1/partner/settlement-replies",
+                    json=reply,
+                    timeout=5,
+                    headers={"authorization": f"Bearer {access}"},
+                ).raise_for_status()
                 break
             except httpx.HTTPError as error:
                 log.warning("callback attempt %s failed: %s", attempt + 1, error)

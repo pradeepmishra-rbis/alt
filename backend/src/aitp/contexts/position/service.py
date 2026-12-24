@@ -36,8 +36,16 @@ def _open(session: Session, investor_id: uuid.UUID, account: str, fund_code: str
     )
     if row is None:
         row = Position(
-            id=uuid.uuid4(), investor_id=investor_id, investor_account=account, fund_code=fund_code, committed=ZERO,
-            called=ZERO, funded=ZERO, distributed=ZERO, units=ZERO, updated_at=clock.now(),
+            id=uuid.uuid4(),
+            investor_id=investor_id,
+            investor_account=account,
+            fund_code=fund_code,
+            committed=ZERO,
+            called=ZERO,
+            funded=ZERO,
+            distributed=ZERO,
+            units=ZERO,
+            updated_at=clock.now(),
         )
         session.add(row)
         session.flush()
@@ -55,9 +63,17 @@ def on_settled(session: Session, event: Envelope) -> None:
     units = (p.amount / nav).quantize(UNIT)
     session.add(
         Activity(
-            position_id=row.id, reference=reference, kind="SUBSCRIPTION", status="POSTED", amount=p.amount,
-            commitment_change=p.commitment, units_change=units, nav_per_unit=nav, trade_date=p.trade_date,
-            requested_by="system", created_at=clock.now(),
+            position_id=row.id,
+            reference=reference,
+            kind="SUBSCRIPTION",
+            status="POSTED",
+            amount=p.amount,
+            commitment_change=p.commitment,
+            units_change=units,
+            nav_per_unit=nav,
+            trade_date=p.trade_date,
+            requested_by="system",
+            created_at=clock.now(),
         )
     )
     row.committed += p.commitment
@@ -65,13 +81,16 @@ def on_settled(session: Session, event: Envelope) -> None:
     row.funded += p.amount
     row.units += units
     row.updated_at = clock.now()
-    emit(session, "PositionUpdated", PositionUpdated(position_id=row.id, kind="SUBSCRIPTION"), aggregate_id=row.id,
-         cause=event)
+    emit(
+        session,
+        "PositionUpdated",
+        PositionUpdated(position_id=row.id, kind="SUBSCRIPTION"),
+        aggregate_id=row.id,
+        cause=event,
+    )
 
 
-def request_activity(
-    session: Session, actor: Principal, position_id: uuid.UUID, kind: str, amount: Decimal
-) -> dict:
+def request_activity(session: Session, actor: Principal, position_id: uuid.UUID, kind: str, amount: Decimal) -> dict:
     """Start a capital call or a distribution. The position changes only after the ledger posts."""
     actor.require(Role.SETTLEMENT if kind == "CAPITAL_CALL" else Role.CONTROLLER)
     actor.require_recent_code()
@@ -82,31 +101,51 @@ def request_activity(
         raise DomainError("The call is larger than the unfunded commitment", code="over_commitment")
     nav = product.get(session, row.fund_code).nav_per_unit
     activity = Activity(
-        id=uuid.uuid4(), position_id=row.id, reference=f"act-{uuid.uuid4()}", kind=kind, status="REQUESTED",
-        amount=amount, commitment_change=ZERO, nav_per_unit=nav, trade_date=clock.today(),
+        id=uuid.uuid4(),
+        position_id=row.id,
+        reference=f"act-{uuid.uuid4()}",
+        kind=kind,
+        status="REQUESTED",
+        amount=amount,
+        commitment_change=ZERO,
+        nav_per_unit=nav,
+        trade_date=clock.today(),
         units_change=(amount / nav).quantize(UNIT) if kind == "CAPITAL_CALL" else ZERO,
-        requested_by=actor.subject, created_at=clock.now(),
+        requested_by=actor.subject,
+        created_at=clock.now(),
     )
     session.add(activity)
     cash = chart.available(row.investor_account)
     if kind == "CAPITAL_CALL":
         journals = [
-            JournalSpec(purpose="CALL_CASH", description="Pay capital call (simulated)",
-                        lines=[Line(account=cash, side="D", amount=amount),
-                               Line(account=chart.BANK, side="C", amount=amount)]),
-            JournalSpec(purpose="CALL_INTEREST", description="Record called interest at cost",
-                        lines=[Line(account=chart.interests_held(row.fund_code), side="D", amount=amount),
-                               Line(account=chart.interests_owed(row.investor_account), side="C", amount=amount)]),
+            JournalSpec(
+                purpose="CALL_CASH",
+                description="Pay capital call (simulated)",
+                lines=[Line(account=cash, side="D", amount=amount), Line(account=chart.BANK, side="C", amount=amount)],
+            ),
+            JournalSpec(
+                purpose="CALL_INTEREST",
+                description="Record called interest at cost",
+                lines=[
+                    Line(account=chart.interests_held(row.fund_code), side="D", amount=amount),
+                    Line(account=chart.interests_owed(row.investor_account), side="C", amount=amount),
+                ],
+            ),
         ]
     else:
         journals = [
-            JournalSpec(purpose="DISTRIBUTION", description="Receive distribution (simulated)",
-                        lines=[Line(account=chart.BANK, side="D", amount=amount),
-                               Line(account=cash, side="C", amount=amount)])
+            JournalSpec(
+                purpose="DISTRIBUTION",
+                description="Receive distribution (simulated)",
+                lines=[Line(account=chart.BANK, side="D", amount=amount), Line(account=cash, side="C", amount=amount)],
+            )
         ]
-    emit(session, "PostJournals",
-         PostJournals(reference=activity.reference, journals=journals, effective_date=clock.today()),
-         aggregate_id=activity.id)
+    emit(
+        session,
+        "PostJournals",
+        PostJournals(reference=activity.reference, journals=journals, effective_date=clock.today()),
+        aggregate_id=activity.id,
+    )
     audit.record(session, f"position:{row.id}", actor.subject, actor.role, f"position.{kind.lower()}", amount=amount)
     session.flush()
     return {"id": activity.id, "status": activity.status, "reference": activity.reference}
@@ -132,8 +171,13 @@ def on_posted(session: Session, event: Envelope) -> None:
     else:
         row.distributed += activity.amount
     activity.status, row.updated_at = "POSTED", clock.now()
-    emit(session, "PositionUpdated", PositionUpdated(position_id=row.id, kind=activity.kind), aggregate_id=row.id,
-         cause=event)
+    emit(
+        session,
+        "PositionUpdated",
+        PositionUpdated(position_id=row.id, kind=activity.kind),
+        aggregate_id=row.id,
+        cause=event,
+    )
 
 
 @consumer.on("LedgerRejected")
@@ -142,24 +186,42 @@ def on_refused(session: Session, event: Envelope) -> None:
     activity = _requested(session, payload.reference)
     if activity:
         activity.status = "REFUSED"
-        session.add(Alert(severity="high", category="position", raised_at=clock.now(),
-                          message=f"{activity.kind.replace('_', ' ').title()} refused: {payload.detail}"))
+        session.add(
+            Alert(
+                severity="high",
+                category="position",
+                raised_at=clock.now(),
+                message=f"{activity.kind.replace('_', ' ').title()} refused: {payload.detail}",
+            )
+        )
 
 
 def view(session: Session, row: Position) -> dict:
     fund = product.get(session, row.fund_code)
     history = session.scalars(select(Activity).where(Activity.position_id == row.id).order_by(Activity.created_at))
     return {
-        "id": row.id, "investor_id": row.investor_id, "investor_account": row.investor_account,
-        "fund_code": row.fund_code, "fund_name": fund.name, "asset_class": fund.asset_class,
-        "committed": row.committed, "called": row.called, "funded": row.funded,
-        "unfunded": row.committed - row.called, "distributed": row.distributed, "units": row.units,
+        "id": row.id,
+        "investor_id": row.investor_id,
+        "investor_account": row.investor_account,
+        "fund_code": row.fund_code,
+        "fund_name": fund.name,
+        "asset_class": fund.asset_class,
+        "committed": row.committed,
+        "called": row.called,
+        "funded": row.funded,
+        "unfunded": row.committed - row.called,
+        "distributed": row.distributed,
+        "units": row.units,
         "ownership": (row.units / fund.units_outstanding).quantize(Decimal("0.00000001")),
-        "nav_per_unit": fund.nav_per_unit, "nav_date": fund.nav_date,
-        "current_value": (row.units * fund.nav_per_unit).quantize(Decimal("0.01")), "updated_at": row.updated_at,
+        "nav_per_unit": fund.nav_per_unit,
+        "nav_date": fund.nav_date,
+        "current_value": (row.units * fund.nav_per_unit).quantize(Decimal("0.01")),
+        "updated_at": row.updated_at,
         "activity": [
-            {k: getattr(a, k) for k in ("reference", "kind", "status", "amount", "units_change", "nav_per_unit",
-                                        "trade_date")}
+            {
+                k: getattr(a, k)
+                for k in ("reference", "kind", "status", "amount", "units_change", "nav_per_unit", "trade_date")
+            }
             for a in history
         ],
     }

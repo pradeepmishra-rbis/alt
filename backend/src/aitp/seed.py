@@ -24,7 +24,6 @@ from aitp.partner.local import LocalSponsor
 from aitp.partner.sponsor import use_sponsor
 from aitp.platform import clock, telemetry
 from aitp.platform.db import session_scope
-from aitp.platform.errors import DomainError
 from aitp.platform.messaging import drain
 from aitp.platform.models import Outbox
 from aitp.platform.security import SYSTEM, Principal, Role
@@ -299,37 +298,70 @@ def reconcile(sponsor: LocalSponsor) -> None:
     drain(CONSUMERS)
 
 
+RISK = ("CONSERVATIVE", "MODERATE", "AGGRESSIVE")
+
+
+def _likely(who: investor.InvestorProfile, fund: product.FundView, amount: D) -> bool:
+    """Most synthetic orders should be sensible, so that history looks like a working desk."""
+    return (
+        who.accredited
+        and (who.qualified_purchaser or not fund.requires_qualified_purchaser)
+        and RISK.index(who.risk_class) >= RISK.index(fund.risk_level)
+        and amount <= who.investable_assets * D("0.1")
+    )
+
+
+def _order(rng: random.Random, people: list, funds: list) -> tuple[investor.InvestorProfile, product.FundView, D]:
+    """A sensible order most of the time, and now and then one that breaks a rule."""
+    careless = rng.random() < 0.08
+    while True:
+        who, fund = rng.choice(people), rng.choice(funds)
+        amount = D(fund.minimum_investment * rng.choice((1, 1, D("1.5"), 2, 3, 5)))
+        if careless or _likely(who, fund, amount):
+            return who, fund, amount
+
+
+OPEN_WORK: list[tuple[int, str | None, str]] = [  # hours ago, where it stops, how the sponsor behaves
+    (110, None, "partial"),
+    (98, None, "mismatch"),
+    (90, None, "mismatch"),
+    (46, "approved", "confirm"),
+    (31, "approval", "confirm"),
+    (29, "approved", "confirm"),
+    (22, "approval", "confirm"),
+    (5, "approval", "confirm"),
+    (2, "approval", "confirm"),
+]
+
+
 def history(days: int = 75, seed: int = 7) -> None:
     rng, sponsor = random.Random(seed), LocalSponsor()
     use_sponsor(sponsor)
     with session_scope() as session:
-        people, funds = investor.list_all(session), product.list_all(session)
+        people = [p for p in investor.list_all(session) if p.legal_name not in ("Eleanor Whitfield", "Ravi Menon")]
+        funds = [f for f in product.list_all(session) if f.window_open]
     outcomes: list[tuple[str | None, str]] = [(None, "confirm")] * 15 + [("refused", "confirm"), (None, "reject")]
     base = clock.now()
     try:
         with clock.shifted(-timedelta(days=days)):
-            for day in range(days):
+            for day in range(days - 5):
                 start = base - timedelta(days=days - day)
                 if start.weekday() > 4:
                     continue
-                recent = days - day
-                for _ in range(rng.choice((0, 1, 1, 2))):
+                for _ in range(rng.choice((1, 2, 2, 3))):
                     clock.advance(start + timedelta(minutes=rng.randint(0, 200)) - clock.now())
-                    who, fund = rng.choice(people), rng.choice(funds)
-                    if who.legal_name in ("Eleanor Whitfield", "Ravi Menon") or not fund.window_open:
-                        continue
-                    amount = fund.minimum_investment * rng.choice((1, 1, D("1.5"), 2, 3))
+                    who, fund, amount = _order(rng, people, funds)
                     stop, mode = rng.choice(outcomes)
-                    if recent <= 4:
-                        stop, mode = rng.choice(("approval", "approval", "approved")), "confirm"
-                    elif recent <= 9 and rng.random() < 0.4:
-                        mode = "partial"
-                    try:
-                        _walk(sponsor, who, fund, D(amount), stop, mode, rng)
-                    except DomainError as error:
-                        log.info("skipped: %s", error)
-                if day % 7 == 4 and recent > 4:
+                    _walk(sponsor, who, fund, amount, stop, mode, rng)
+                if day % 7 == 4:
                     reconcile(sponsor)
+            for hours_ago, stop, mode in OPEN_WORK:
+                clock.advance(base - timedelta(hours=hours_ago) - clock.now())
+                while True:
+                    who, fund, amount = _order(rng, people, funds)
+                    if _likely(who, fund, amount):
+                        break
+                _walk(sponsor, who, fund, amount, stop, mode, rng)
             reconcile(sponsor)
             _calls_and_distributions(rng)
         _documents()

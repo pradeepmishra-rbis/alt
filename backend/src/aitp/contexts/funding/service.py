@@ -60,12 +60,15 @@ def reserve(session: Session, event: Envelope) -> None:
     row.status, row.reason, row.updated_at = "REQUESTED", None, clock.now()
     row.attempts += 1
     emit(
-        session, "PostJournals",
+        session,
+        "PostJournals",
         PostJournals(
-            reference=str(event.transaction_id), effective_date=clock.today(),
+            reference=str(event.transaction_id),
+            effective_date=clock.today(),
             journals=[
                 JournalSpec(
-                    purpose="RESERVE", description="Reserve investor cash for subscription",
+                    purpose="RESERVE",
+                    description="Reserve investor cash for subscription",
                     lines=[
                         Line(account=chart.available(command.investor_account), side="D", amount=command.amount),
                         Line(account=chart.reserved(command.investor_account), side="C", amount=command.amount),
@@ -73,7 +76,8 @@ def reserve(session: Session, event: Envelope) -> None:
                 )
             ],
         ),
-        aggregate_id=row.transaction_id, cause=event,
+        aggregate_id=row.transaction_id,
+        cause=event,
     )
 
 
@@ -101,6 +105,9 @@ def refused(session: Session, event: Envelope) -> None:
         return
     row.status, row.reason, row.updated_at = "REFUSED", payload.detail, clock.now()
     emit(
-        session, "FundingFailed", FundingOutcome(amount=row.amount, reason=payload.detail),
-        aggregate_id=row.id, cause=event,
+        session,
+        "FundingFailed",
+        FundingOutcome(amount=row.amount, reason=payload.detail),
+        aggregate_id=row.id,
+        cause=event,
     )

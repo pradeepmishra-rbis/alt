@@ -6,6 +6,7 @@ from decimal import Decimal
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from aitp.platform import clock
@@ -173,9 +174,21 @@ EVENTS: dict[str, type[Payload]] = {
     **{
         c.__name__: c
         for c in (
-            InvestorCreated, InvestmentProductCreated, SubscriptionSubmitted, ApprovalRequested, SettlementInitiated,
-            SettlementConfirmed, SettlementFailed, LedgerPosted, LedgerRejected, TransactionSettled, PositionUpdated,
-            TransactionReconciled, ReconciliationCompleted, ReconciliationExceptionRaised, ProcessingFailed,
+            InvestorCreated,
+            InvestmentProductCreated,
+            SubscriptionSubmitted,
+            ApprovalRequested,
+            SettlementInitiated,
+            SettlementConfirmed,
+            SettlementFailed,
+            LedgerPosted,
+            LedgerRejected,
+            TransactionSettled,
+            PositionUpdated,
+            TransactionReconciled,
+            ReconciliationCompleted,
+            ReconciliationExceptionRaised,
+            ProcessingFailed,
         )
     },
 }
@@ -198,6 +211,19 @@ class Envelope(BaseModel):
         return {**COMMANDS, **EVENTS}[self.event_type].model_validate(self.payload)
 
 
+def _correlation(session: Session, transaction_id: uuid.UUID | None, cause: Envelope | None) -> str:
+    """One ID for a transaction's whole life, even though many requests move it forward."""
+    if cause:
+        return cause.correlation_id
+    first = transaction_id and session.scalar(
+        select(Outbox.envelope["correlation_id"].astext)
+        .where(Outbox.transaction_id == transaction_id)
+        .order_by(Outbox.id)
+        .limit(1)
+    )
+    return first or correlation_id.get() or uuid.uuid4().hex
+
+
 def emit(
     session: Session,
     event_type: str,
@@ -215,7 +241,7 @@ def emit(
         event_id=uuid.uuid4(),
         event_type=event_type,
         kind="command" if event_type in COMMANDS else "event",
-        correlation_id=(cause.correlation_id if cause else correlation_id.get()) or uuid.uuid4().hex,
+        correlation_id=_correlation(session, transaction_id, cause),
         causation_id=str(cause.event_id) if cause else None,
         transaction_id=transaction_id or (cause.transaction_id if cause else None),
         aggregate_id=str(aggregate_id),
@@ -225,8 +251,11 @@ def emit(
     )
     session.add(
         Outbox(
-            event_id=envelope.event_id, event_type=event_type, transaction_id=envelope.transaction_id,
-            envelope=envelope.model_dump(mode="json"), created_at=envelope.occurred_at,
+            event_id=envelope.event_id,
+            event_type=event_type,
+            transaction_id=envelope.transaction_id,
+            envelope=envelope.model_dump(mode="json"),
+            created_at=envelope.occurred_at,
         )
     )
     return envelope

@@ -88,10 +88,18 @@ def post(session: Session, command: PostJournals, event_id: uuid.UUID, correlati
     journals = []
     for spec, lines, original in resolved:
         journal = Journal(
-            id=uuid.uuid4(), reference=command.reference, purpose=spec.purpose, description=spec.description,
-            currency=command.currency, posting_date=clock.today(), effective_date=command.effective_date,
-            posted_at=clock.now(), reverses_id=original.id if original else None,
-            content_hash=_hash(command.currency, lines), event_id=event_id, correlation_id=correlation,
+            id=uuid.uuid4(),
+            reference=command.reference,
+            purpose=spec.purpose,
+            description=spec.description,
+            currency=command.currency,
+            posting_date=clock.today(),
+            effective_date=command.effective_date,
+            posted_at=clock.now(),
+            reverses_id=original.id if original else None,
+            content_hash=_hash(command.currency, lines),
+            event_id=event_id,
+            correlation_id=correlation,
             lines=[
                 JournalLine(line_no=n, account_code=x.account, side=x.side, amount=x.amount)
                 for n, x in enumerate(lines, start=1)
@@ -110,13 +118,24 @@ def _lock(session: Session, codes: list[str], currency: str) -> dict[str, Accoun
         session.execute(
             insert(Account)
             .values(
-                code=code, name=kind.name, category=kind.category, normal_side=kind.normal, floor_zero=kind.floor_zero,
-                owner=owner, currency=currency, debits=ZERO, credits=ZERO, opened_at=clock.now(),
+                code=code,
+                name=kind.name,
+                category=kind.category,
+                normal_side=kind.normal,
+                floor_zero=kind.floor_zero,
+                owner=owner,
+                currency=currency,
+                debits=ZERO,
+                credits=ZERO,
+                opened_at=clock.now(),
             )
             .on_conflict_do_nothing()
         )
     rows = session.scalars(
-        select(Account).where(Account.code.in_(codes)).order_by(Account.code).with_for_update()
+        select(Account)
+        .where(Account.code.in_(codes))
+        .order_by(Account.code)
+        .with_for_update()
         .execution_options(populate_existing=True)
     )
     found = {a.code: a for a in rows}
@@ -135,25 +154,35 @@ def handle_post(session: Session, event: Envelope) -> None:
             journals, already = post(session, command, event.event_id, event.correlation_id)
     except Refused as refusal:
         emit(
-            session, "LedgerRejected",
+            session,
+            "LedgerRejected",
             LedgerRejected(
                 reference=command.reference, purposes=purposes, reason=refusal.reason, detail=refusal.detail
             ),
-            aggregate_id=command.reference, cause=event,
+            aggregate_id=command.reference,
+            cause=event,
         )
         return
     if not already:
         audit.record(
-            session, f"ledger:{command.reference}", "ledger", "service", "journal.posted",
+            session,
+            f"ledger:{command.reference}",
+            "ledger",
+            "service",
+            "journal.posted",
             journals=[{"number": j.number, "purpose": j.purpose} for j in journals],
         )
     emit(
-        session, "LedgerPosted",
+        session,
+        "LedgerPosted",
         LedgerPosted(
-            reference=command.reference, purposes=purposes, journal_ids=[j.id for j in journals],
+            reference=command.reference,
+            purposes=purposes,
+            journal_ids=[j.id for j in journals],
             already_posted=already,
         ),
-        aggregate_id=command.reference, cause=event,
+        aggregate_id=command.reference,
+        cause=event,
     )
 
 
@@ -162,15 +191,25 @@ def handle_post(session: Session, event: Envelope) -> None:
 
 def view(journal: Journal, reversed_by: int | None = None, reverses: int | None = None) -> dict:
     return {
-        "id": journal.id, "number": journal.number, "reference": journal.reference, "purpose": journal.purpose,
-        "description": journal.description, "currency": journal.currency, "posting_date": journal.posting_date,
-        "effective_date": journal.effective_date, "posted_at": journal.posted_at, "event_id": journal.event_id,
-        "reverses": reverses, "reversed_by": reversed_by,
+        "id": journal.id,
+        "number": journal.number,
+        "reference": journal.reference,
+        "purpose": journal.purpose,
+        "description": journal.description,
+        "currency": journal.currency,
+        "posting_date": journal.posting_date,
+        "effective_date": journal.effective_date,
+        "posted_at": journal.posted_at,
+        "event_id": journal.event_id,
+        "reverses": reverses,
+        "reversed_by": reversed_by,
         "total": sum((x.amount for x in journal.lines if x.side == "D"), ZERO),
         "lines": [
             {
-                "account": x.account_code, "account_name": chart.describe(x.account_code)[0].name,
-                "side": x.side, "amount": x.amount,
+                "account": x.account_code,
+                "account_name": chart.describe(x.account_code)[0].name,
+                "side": x.side,
+                "amount": x.amount,
             }
             for x in journal.lines
         ],
@@ -178,8 +217,13 @@ def view(journal: Journal, reversed_by: int | None = None, reverses: int | None 
 
 
 def journals(
-    session: Session, *, reference: str | None = None, account: str | None = None, purpose: str | None = None,
-    limit: int = 100, offset: int = 0,
+    session: Session,
+    *,
+    reference: str | None = None,
+    account: str | None = None,
+    purpose: str | None = None,
+    limit: int = 100,
+    offset: int = 0,
 ) -> list[dict]:
     query = select(Journal).order_by(Journal.number.desc()).limit(min(limit, 500)).offset(offset)
     if reference:
@@ -231,8 +275,12 @@ def interests_at_cost(session: Session, investor_account: str) -> Decimal:
 def trial_balance(session: Session) -> dict:
     rows = [
         {
-            "code": a.code, "name": a.name, "category": a.category, "owner": a.owner,
-            "debit": a.balance if a.normal_side == "D" else ZERO, "credit": a.balance if a.normal_side == "C" else ZERO,
+            "code": a.code,
+            "name": a.name,
+            "category": a.category,
+            "owner": a.owner,
+            "debit": a.balance if a.normal_side == "D" else ZERO,
+            "credit": a.balance if a.normal_side == "C" else ZERO,
         }
         for a in session.scalars(select(Account).order_by(Account.code))
     ]
@@ -260,7 +308,11 @@ def stored_balances_match_journals(session: Session) -> bool:
 
 
 def request_adjustment(
-    session: Session, actor: Principal, *, reason: str, journal_id: uuid.UUID | None = None,
+    session: Session,
+    actor: Principal,
+    *,
+    reason: str,
+    journal_id: uuid.UUID | None = None,
     lines: list[Line] | None = None,
 ) -> AdjustmentRequest:
     actor.require(Role.OPS_ANALYST, Role.OPS_MANAGER)
@@ -290,12 +342,19 @@ def request_adjustment(
         kind, reference = "ADJUSTMENT", f"adj-{request_id}"
         spec = JournalSpec(purpose="ADJUSTMENT", description=reason, lines=checked)
     row = AdjustmentRequest(
-        id=request_id, kind=kind, reference=reference, reason=reason, spec=spec.model_dump(mode="json"),
-        status="REQUESTED", requested_by=actor.subject, requested_at=clock.now(),
+        id=request_id,
+        kind=kind,
+        reference=reference,
+        reason=reason,
+        spec=spec.model_dump(mode="json"),
+        status="REQUESTED",
+        requested_by=actor.subject,
+        requested_at=clock.now(),
     )
     session.add(row)
-    audit.record(session, f"adjustment:{row.id}", actor.subject, actor.role, "adjustment.requested", kind=kind,
-                 reason=reason)
+    audit.record(
+        session, f"adjustment:{row.id}", actor.subject, actor.role, "adjustment.requested", kind=kind, reason=reason
+    )
     return row
 
 
@@ -313,7 +372,8 @@ def decide_adjustment(session: Session, actor: Principal, request_id: uuid.UUID,
     audit.record(session, f"adjustment:{row.id}", actor.subject, actor.role, f"adjustment.{row.status.lower()}")
     if approve:
         emit(
-            session, "PostJournals",
+            session,
+            "PostJournals",
             PostJournals(
                 reference=row.reference, journals=[JournalSpec.model_validate(row.spec)], effective_date=clock.today()
             ),
@@ -325,8 +385,20 @@ def decide_adjustment(session: Session, actor: Principal, request_id: uuid.UUID,
 def adjustments(session: Session) -> list[dict]:
     rows = session.scalars(select(AdjustmentRequest).order_by(AdjustmentRequest.requested_at.desc()).limit(100))
     return [
-        {k: getattr(r, k) for k in
-         ("id", "kind", "reference", "reason", "status", "requested_by", "requested_at", "decided_by", "decided_at")}
+        {
+            k: getattr(r, k)
+            for k in (
+                "id",
+                "kind",
+                "reference",
+                "reason",
+                "status",
+                "requested_by",
+                "requested_at",
+                "decided_by",
+                "decided_at",
+            )
+        }
         for r in rows
     ]
 
@@ -334,12 +406,15 @@ def adjustments(session: Session) -> list[dict]:
 def deposit(session: Session, investor_account: str, amount: Decimal, reference: str, on: date) -> None:
     """Simulated incoming cash. No bank is contacted."""
     emit(
-        session, "PostJournals",
+        session,
+        "PostJournals",
         PostJournals(
-            reference=reference, effective_date=on,
+            reference=reference,
+            effective_date=on,
             journals=[
                 JournalSpec(
-                    purpose="DEPOSIT", description="Simulated cash deposit",
+                    purpose="DEPOSIT",
+                    description="Simulated cash deposit",
                     lines=[
                         Line(account=chart.BANK, side="D", amount=amount),
                         Line(account=chart.available(investor_account), side="C", amount=amount),

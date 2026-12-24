@@ -33,15 +33,19 @@ class HttpSponsor:
     def _headers(self) -> dict[str, str]:
         token = self.client.post(
             "/oauth/token",
-            data={"grant_type": "client_credentials", "client_id": self.settings.sponsor_client_id,
-                  "client_secret": self.settings.sponsor_client_secret},
+            data={
+                "grant_type": "client_credentials",
+                "client_id": self.settings.sponsor_client_id,
+                "client_secret": self.settings.sponsor_client_secret,
+            },
         )
         token.raise_for_status()
         return {"authorization": f"Bearer {token.json()['access_token']}"}
 
     def submit(self, order: SponsorOrder) -> None:
         response = self.client.post(
-            "/v1/subscriptions", json=order.model_dump(mode="json"),
+            "/v1/subscriptions",
+            json=order.model_dump(mode="json"),
             headers={**self._headers(), "idempotency-key": str(order.instruction_id)},
         )
         response.raise_for_status()
