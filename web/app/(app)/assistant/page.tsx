@@ -2,9 +2,9 @@
 
 import { ArrowUp } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useAct } from "@/components/act";
-import { AgentMark, AnswerView, Working } from "@/components/assistant";
+import { AgentMark, Investigation } from "@/components/assistant";
 import { Button, Card, Loading, PageHead } from "@/components/ui";
 import { useApi } from "@/lib/api";
 import { AGENTS } from "@/lib/domain";
@@ -22,13 +22,14 @@ function Assistant() {
   const [pending, setPending] = useState<string | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
   const started = useRef(false);
+  const refresh = useCallback(() => void mutate(), [mutate]);
 
   async function ask(question: string) {
     if (question.trim().length < 3) return;
     setText("");
     setPending(question);
     const answer = await act<Answer>("/assistant/questions", { body: { question } });
-    if (answer) { await mutate(); setPicked(answer.id); } else setText(question);
+    if (answer) { setPicked(answer.id); await mutate(); } else setText(question);
     setPending(null);
   }
 
@@ -73,9 +74,9 @@ function Assistant() {
           <div className="flex flex-wrap gap-2">
             {ideas.map((q) => <button key={q} disabled={!!pending} onClick={() => ask(q)} className="cursor-pointer rounded-lg border border-line bg-surface px-3 py-1.5 text-left text-sm hover:border-accent disabled:opacity-50">{q}</button>)}
           </div>
-          {pending && <><p className="font-display text-xl">{pending}</p><Working /></>}
+          {pending && <><p className="font-display text-xl">{pending}</p><Loading /></>}
           {!pending && !past && <Loading />}
-          {!pending && shown && <section aria-live="polite"><h2 className="mb-3 font-display text-xl">{shown.question}</h2><AnswerView answer={shown} onChange={() => void mutate()} /></section>}
+          {!pending && shown && <section><h2 className="mb-3 font-display text-xl">{shown.question}</h2><Investigation key={shown.id} id={shown.id} onSettled={refresh} /></section>}
         </div>
         <aside className="space-y-5">
           <Card className="p-5">

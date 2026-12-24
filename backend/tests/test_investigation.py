@@ -2,6 +2,8 @@
 
 import json
 import re
+import time
+from decimal import Decimal
 
 import pytest
 from evaluation.cases import CASES, FEE_LETTER, WHY, Asked, _break, _file, _mismatch, _reference
@@ -16,8 +18,9 @@ from aitp.contexts.assistant.gateway import OFFLINE, HostedModel
 from aitp.contexts.assistant.graph import Question
 from aitp.contexts.assistant.investigation import MAX_CHECKS, MAX_TURNS, toolbox
 from aitp.contexts.reconciliation import service as reconciliation
-from aitp.platform import audit
+from aitp.platform import audit, clock
 from aitp.platform.db import session_scope
+from aitp.platform.errors import Conflict, NotFound
 from aitp.seed import as_persona
 
 LETTER_FIELDS = {
@@ -299,3 +302,63 @@ def test_the_lead_is_offered_only_what_the_role_allows():
 def test_the_evidence_check_is_strict_about_form(text, bad):
     evidence = ['{"id": "a47b0000-0000-4000-8000-00000000000a", "due": "25000.0000", "total": "1500000.00"}']
     assert unsupported(text, [*evidence, '{"at": "2026-12-24T21:16:09.123+00:00"}']) == bad
+
+
+# Watching an investigation
+
+
+def test_the_steps_can_be_watched_and_show_nothing_unproven(flow, monkeypatch):
+    ref = _reference(flow, flow.submit(flow.new_investor()))
+    board = [
+        {"cause": "AWAITING_APPROVAL", "status": "supported", "why": "It has waited since 2019-01-01."},
+        {"cause": "INSUFFICIENT_CASH", "status": "supported", "why": "Cash may be short."},
+    ]
+    run, _, _ = lead(
+        monkeypatch,
+        Asked(f"Why is {ref} waiting?"),
+        says(calls=[("ask_transaction", {"transaction_ref": ref}), ("track_causes", {"causes": board})]),
+        report("AWAITING_APPROVAL", (f"{ref} waits for an approval.", "E1")),
+    )
+    steps = run["progress"]
+    assert [s["kind"] for s in steps] == ["thinking", "check", "evidence", "causes", "thinking", "report"]
+    assert [(c["status"], c["why"]) for c in steps[3]["causes"]] == [("supported", ""), ("open", "Cash may be short.")]
+
+
+def test_a_crash_closes_the_run_and_keeps_its_cost(flow, monkeypatch):
+    def crash(messages):
+        raise MemoryError
+
+    ref = _reference(flow, flow.submit(flow.new_investor()))
+    monkeypatch.setattr("aitp.contexts.assistant.investigation.conclusion", crash)
+    run, _, _ = lead(monkeypatch, Asked(f"Why is {ref} waiting?"), report())
+    assert run["status"] == "FAILED" and run["result"] is None and run["cost_usd"] > 0
+
+
+def test_running_questions_are_limited_and_reserve_their_cost(flow):
+    who, question = as_persona("helena"), Question(question="How many approvals are needed?")
+    before = assistant.spent_today()
+    runs = [assistant.start(who, question) for _ in range(assistant.AT_ONCE)]
+    assert assistant.spent_today() - before == Decimal("1.50")
+    assert assistant.spent_today(besides=runs[0]["id"]) - before == Decimal("1.00")
+    with pytest.raises(Conflict):
+        assistant.start(who, question)
+    with clock.shifted(assistant.STALE * 2), session_scope() as s:
+        assert assistant.view(s, runs[0]["id"], who)["status"] == "FAILED"
+        with pytest.raises(NotFound):
+            assistant.view(s, runs[0]["id"], as_persona("marcus"))
+    for run in runs:
+        assistant.carry_out(who, run["id"], question, Recording(who))
+    with session_scope() as s:
+        assert assistant.view(s, runs[0]["id"], who)["status"] == "ANSWERED"
+
+
+def test_the_api_answers_at_once_and_the_question_can_be_followed(api, mcp_url):
+    asked = api("marcus", "POST", "/assistant/questions", json={"question": "How many approvals are needed?"})
+    assert asked.status_code == 202 and asked.json()["status"] == "RUNNING" and asked.json()["result"] is None
+    for _ in range(100):
+        run = api("marcus", "GET", f"/assistant/questions/{asked.json()['id']}").json()
+        if run["status"] != "RUNNING":
+            break
+        time.sleep(0.1)
+    assert run["status"] == "ANSWERED" and [s["kind"] for s in run["progress"]] == ["check", "evidence", "report"]
+    assert api("grace", "GET", f"/assistant/questions/{run['id']}").status_code == 404

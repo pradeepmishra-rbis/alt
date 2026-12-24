@@ -455,7 +455,7 @@ def reconciliation_agent(state: State, tools: ToolClient) -> tuple[Finding, list
         details=details,
         citations=cite(policy),
         recommendations=tips,
-        confidence="high" if policy["passages"] else "medium",
+        confidence="high" if policy["passages"] and break_cause(b) != "NOT_ESTABLISHED" else "medium",
         cause=break_cause(b),
     ), evidence
 
@@ -504,7 +504,14 @@ def _in_order(findings: list[dict]) -> list[Finding]:
     return sorted((Finding.model_validate(f) for f in findings), key=lambda f: order.index(f.agent))
 
 
-def build(tools: ToolClient, checkpointer: Any):
+Emit = Callable[[dict], None]  # tells the person what is happening, while it happens
+
+
+def silent(_: dict) -> None:
+    pass
+
+
+def build(tools: ToolClient, checkpointer: Any, emit: Emit = silent):
     team = specialists(OfflineModel())
 
     def supervisor(state: State) -> dict:
@@ -522,6 +529,7 @@ def build(tools: ToolClient, checkpointer: Any):
 
     def specialist(name: Agent):
         def node(state: State) -> dict:
+            emit({"kind": "check", "agent": name, "tool": None})
             try:
                 finding, evidence = team[name](state, tools)
             except DomainError as error:
@@ -535,6 +543,7 @@ def build(tools: ToolClient, checkpointer: Any):
                     ),
                     [],
                 )
+            emit({"kind": "evidence", "agent": name, "id": None, "text": finding.headline})
             return {
                 "visited": [name],
                 "findings": [finding.model_dump()],
@@ -548,6 +557,7 @@ def build(tools: ToolClient, checkpointer: Any):
         return {"draft": "\n\n".join(" ".join([f.headline, *f.details]) for f in findings)}
 
     def verify(state: State) -> dict:
+        emit({"kind": "report"})
         evidence = [*state.get("evidence", []), state["question"]]
         sentences = re.split(r"(?<=[.!?])\s+(?=[A-Z])", state["draft"])
         kept: list[str] = []
@@ -562,6 +572,7 @@ def build(tools: ToolClient, checkpointer: Any):
             "result": {
                 "route": "rules",
                 "answer": " ".join(kept) or "The evidence does not support an answer.",
+                "note": None,
                 "cause": next((f.cause for f in findings if f.cause), None),
                 "document": next((f.document for f in findings if f.document), None),
                 "confidence": min((f.confidence for f in useful), key=order.index),

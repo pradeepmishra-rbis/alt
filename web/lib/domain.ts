@@ -54,10 +54,10 @@ export const ROLE_NAMES: Record<Role, string> = {
 };
 
 export const AGENTS: Record<string, { name: string; job: string; color: string }> = {
-  supervisor: { name: "Operations Supervisor", job: "Plans the work and joins the findings", color: "var(--accent)" },
+  supervisor: { name: "Operations Supervisor", job: "Leads the investigation and writes the report", color: "var(--accent)" },
   transaction: { name: "Transaction Analysis", job: "Finds where a transaction is and why", color: "var(--series-1)" },
   eligibility: { name: "Eligibility Research", job: "Explains decisions made by the rule engine", color: "var(--series-2)" },
-  document: { name: "Document Intelligence", job: "Reads agreements and finds gaps", color: "var(--series-3)" },
+  document: { name: "Document Intelligence", job: "Reads agreements and sponsor letters", color: "var(--series-3)" },
   reconciliation: { name: "Reconciliation Investigation", job: "Compares five sources and finds the likely cause", color: "var(--series-4)" },
   compliance: { name: "Compliance Research", job: "Finds the policy that applies", color: "var(--warn)" },
 };

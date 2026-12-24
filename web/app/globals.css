@@ -126,6 +126,9 @@ h1, h2, h3 { text-wrap: balance; }
 @keyframes shimmer { 50% { opacity: 0.45; } }
 .skeleton { animation: shimmer 1.4s ease-in-out infinite; background: var(--line); border-radius: 6px; }
 
+@keyframes arrive { from { opacity: 0; transform: translateY(6px); } }
+.arrive { animation: arrive 0.35s ease-out; }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }

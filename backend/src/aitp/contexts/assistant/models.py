@@ -52,12 +52,13 @@ class AssistantRun(Base):
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=new_id)
     user: Mapped[str] = mapped_column(String(120), index=True)
     question: Mapped[str]
-    status: Mapped[str] = mapped_column(String(20))  # AWAITING_REVIEW, ANSWERED, ACCEPTED, DISMISSED, FAILED
+    status: Mapped[str] = mapped_column(String(20))  # RUNNING, AWAITING_REVIEW, ANSWERED, ACCEPTED, DISMISSED, FAILED
     model: Mapped[str] = mapped_column(String(60))
     result: Mapped[dict] = mapped_column(JSONB)
     tool_calls: Mapped[list] = mapped_column(JSONB)
     model_calls: Mapped[list] = mapped_column(JSONB, server_default="[]")  # kind, tokens, cost and time of each
     cost_usd: Mapped[Decimal] = mapped_column(Numeric(12, 6), server_default="0")
+    progress: Mapped[list] = mapped_column(JSONB, server_default="[]")  # what the person watches while it runs
     created_at: Mapped[datetime]
     reviewed_at: Mapped[datetime | None]
     review_note: Mapped[str | None]
