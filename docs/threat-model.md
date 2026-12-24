@@ -39,9 +39,9 @@ flowchart LR
 | T6 | A developer or a bug writes an unbalanced journal | Tampering | High | Database trigger, separate ledger role | Low |
 | T7 | A database administrator changes history | Tampering, repudiation | High | Append-only triggers, hash chain | Medium. An owner can drop a trigger. Copies of the chain heads should go to write-once storage |
 | T8 | A file is altered or cut short on the way | Tampering | Medium | Checksum, count and total against the manifest | Low. Medium if the sender's manifest is replaced too |
-| T9 | A document contains instructions for the assistant | Elevation | High | Read-only tools, text never reaches the planner, evidence check | Low |
+| T9 | A document contains instructions for the assistant | Elevation | High | Read-only tools, text never reaches the planner, a reader without tools, quotes checked by code, evidence check | Low |
 | T10 | The assistant states a wrong figure | Integrity | High | evidence check on amounts, dates and references, citations, advice label | Low for figures. Medium for reasoning in a hosted model's wording |
-| T11 | Personal data reaches a model provider | Disclosure | High | Off by default. Tax ID and email masked, names not | Medium when on. Needs a provider agreement |
+| T11 | Personal data reaches a model provider | Disclosure | High | Off by default. Tax ID and email masked. Names, account numbers and document text are not | Medium when on. Needs a provider agreement |
 | T12 | A stolen token is replayed | Spoofing | Medium | Cookie not readable by scripts, 30-minute life, one-time code for high-risk actions | Medium. Tokens are not bound to a device or revocable early |
 | T13 | Someone floods the API | Denial | Medium | Limits per token and address, size limits | Medium. Needs an edge firewall in public use |
 | T14 | A poisoned message blocks a queue | Denial | Medium | Five attempts, then a dead letter | Low |

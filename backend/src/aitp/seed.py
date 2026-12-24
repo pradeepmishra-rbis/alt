@@ -373,6 +373,7 @@ def history(days: int = 75, seed: int = 7) -> None:
             _calls_and_distributions(rng)
         _documents()
         _agreements()
+        _sponsor_letters()
     finally:
         use_sponsor(None)
 
@@ -425,6 +426,47 @@ def _agreements() -> None:
             found.pop("values")
             document.save_extraction(session, saved["id"], found)
             knowledge.add_private_document(session, document.latest_text(session, as_persona("priya"), saved["id"]))
+
+
+LETTER = """SYNTHETIC SETTLEMENT CONFIRMATION (DEMONSTRATION ONLY)
+
+Order {reference}, {day}
+
+{reason}
+
+Sponsor operations
+"""
+FEE = (
+    "We received your subscription payment of ${due:,.2f}. A one-time administration fee of ${gap:,.2f} was taken from "
+    "the\namount before units were issued, so our register shows ${shown:,.2f} for this order."
+)
+TYPING_ERROR = (
+    "We received ${due:,.2f} and issued units for the full amount. Our statement line of ${shown:,.2f} was typed "
+    "incorrectly\nand will be replaced. The usual $75.00 wire charge was waived for this closing."
+)
+
+
+def sponsor_letter(reason: str, reference: str, due: D, shown: D) -> str:
+    told = reason.format(due=due, gap=due - shown, shown=shown)
+    return LETTER.format(reference=reference, day=clock.today(), reason=told)
+
+
+def _sponsor_letters() -> None:
+    """Two breaks look the same in the records. Only the sponsor's letters tell a fee from a typing error."""
+    with session_scope() as session:
+        rows = [b for b in reconciliation.breaks(session) if b["type"] == "AMOUNT_MISMATCH" and b["status"] == "OPEN"]
+        for b, reason in zip(rows, (FEE, TYPING_ERROR), strict=False):
+            order = transaction.get(session, b["transaction_id"])
+            document.upload(
+                session,
+                as_persona("priya"),
+                kind="SETTLEMENT_CONFIRMATION",
+                title=f"Sponsor confirmation for {order['reference']}",
+                filename=f"confirmation-{order['reference']}.txt",
+                content=sponsor_letter(reason, order["reference"], b["expected"], b["actual"]).encode(),
+                investor_id=order["investor_id"],
+                transaction_id=order["id"],
+            )
 
 
 def _documents() -> None:

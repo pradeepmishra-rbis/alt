@@ -40,7 +40,7 @@ flowchart TB
     subgraph backend ["One backend image, three processes"]
         api["API<br/>FastAPI"]
         worker["Worker<br/>outbox relay, one listener per context,<br/>timers, batch files, reconciliation"]
-        mcp["MCP server<br/>14 read-only tools"]
+        mcp["MCP server<br/>16 read-only tools"]
     end
     subgraph data [Private data]
         pg[("PostgreSQL + pgvector<br/>system of record")]

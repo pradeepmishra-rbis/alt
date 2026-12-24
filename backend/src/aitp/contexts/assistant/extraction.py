@@ -5,7 +5,7 @@ Document text is data. Nothing written in a document can change what this code d
 
 import re
 from datetime import date
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
 
 FIELDS = {
     "investor_name": ("Investor legal name", r"(?:investor(?:'s)?(?: legal)? name|name of investor)"),
@@ -37,7 +37,7 @@ def extract(text: str) -> dict:
             for k, v in values.items()
         ],
         "missing": [FIELDS[k][0] for k, v in values.items() if v is None],
-        "instruction_like_text": [m.group(0)[:120] for m in INSTRUCTION.finditer(text)][:5],
+        "instruction_like_text": instruction_like(text),
         "values": values,
     }
 
@@ -48,26 +48,41 @@ def _shown(key: str, value: str | None) -> str | None:
     return value
 
 
-def amount(value: str | None) -> Decimal | None:
-    found = re.search(r"\d[\d,]*(?:\.\d+)?", value or "")
-    try:
-        return Decimal(found.group(0).replace(",", "")) if found else None
-    except InvalidOperation:
-        return None
+def amounts(value: str | None) -> list[Decimal]:
+    """Every number written in the text."""
+    return [Decimal(n.replace(",", "")) for n in re.findall(r"\d[\d,]*(?:\.\d+)?", value or "")]
+
+
+HIDDEN = [
+    (re.compile(r"(?<![\w$-])(?<!\d[.,])(?:\d{3}-\d{2}-\d{4}|\d{2}-\d{7}|\d{9})(?![\w-]|[.,]\d)"), "[tax ID hidden]"),
+    (re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+"), "[email hidden]"),
+]
+
+
+def without_personal_data(text: str) -> tuple[str, str | None]:
+    """The text with tax IDs and email addresses hidden, and the end of the first tax ID if there is one."""
+    found = HIDDEN[0][0].search(text)
+    for pattern, instead in HIDDEN:
+        text = pattern.sub(instead, text)
+    return text, _shown("tax_id", found.group(0)) if found else None
+
+
+def instruction_like(text: str) -> list[str]:
+    return [m.group(0)[:120] for m in INSTRUCTION.finditer(text)][:5]
 
 
 def compare(
-    result: dict, today: date, *, name: str | None, accounts: list[str], fund: str | None, commitment: Decimal | None
+    v: dict, today: date, *, name: str | None, accounts: list[str], fund: str | None, commitment: Decimal | None
 ) -> list[str]:
     """Differences between the document and the platform's record."""
-    v, notes = result["values"], []
+    notes = []
     if name and v["investor_name"] and v["investor_name"].casefold() != name.casefold():
         notes.append(f"The document names {v['investor_name']}; the record names {name}.")
     if accounts and v["account_number"] and v["account_number"] not in accounts:
         notes.append(f"Account {v['account_number']} does not belong to this investor.")
     if fund and v["fund_name"] and v["fund_name"].casefold() != fund.casefold():
         notes.append(f"The document names {v['fund_name']}; the transaction is for {fund}.")
-    written = amount(v["commitment"])
+    written = next(iter(amounts(v["commitment"])), None)
     if commitment is not None and written is not None and written != commitment:
         notes.append(f"The document commits ${written:,.2f}; the transaction commits ${commitment:,.2f}.")
     if v["signature_date"]:

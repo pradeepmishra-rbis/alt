@@ -16,7 +16,7 @@ No language model has been run on these cases yet.
 
 ## Where the fixed rules fall short
 
-- **Documents:** they read labelled forms and nothing else. All seven agreements written as prose and the one laid out as a table fail.
+- **Documents:** without a language model they read labelled forms and nothing else. All seven agreements written as prose and the one laid out as a table fail.
 - **Breaks:** they cannot open the sponsor's letter, so they never learn whether a difference is a fee or a typing error.
 - **Questions:** routing by keywords misses ordinary phrasing, and a shared word is enough to answer a question that the documents do not cover.
 

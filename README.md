@@ -13,7 +13,7 @@ The setting is private fund investing. An investor's order passes through eligib
 | Feature | What it does |
 |---|---|
 | **A team of agents** | A LangGraph supervisor asks five specialists: transactions, eligibility, documents, reconciliation and compliance |
-| **Tools through MCP** | 14 read-only tools on a Model Context Protocol server. Other MCP clients can use them too |
+| **Tools through MCP** | 16 read-only tools on a Model Context Protocol server. Other MCP clients can use them too |
 | **Search with citations** | Policies and fund documents in pgvector, filtered by permission *before* ranking. Each source shows its document, version and section |
 | **Evidence check** | Plain code compares every amount, percentage, date and reference with the evidence, and removes a sentence it cannot support |
 | **A person decides** | The agents pause at each recommendation. Accepting it records a view and changes no transaction |

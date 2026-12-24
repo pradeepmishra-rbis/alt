@@ -312,8 +312,20 @@ def duplicate(s: Story) -> None:
     s.balanced()
 
 
+CONFIRMATION = """SYNTHETIC SETTLEMENT CONFIRMATION (DEMONSTRATION ONLY)
+
+Order {reference}
+
+We received $25,000.00 and issued units for the full amount. Our statement line of $24,750.00 was typed incorrectly
+and will be replaced.
+
+Sponsor operations
+"""
+
+
 def mismatch(s: Story) -> None:
-    s.submit(s.investor(250_000), mode="mismatch")
+    who = s.investor(250_000)
+    s.submit(who, mode="mismatch")
     s.approve_and_instruct()
     s.reaches("SETTLED", "RECONCILIATION_PENDING", "EXCEPTION")
 
@@ -324,6 +336,21 @@ def mismatch(s: Story) -> None:
 
     b = s.until("the reconciliation break", opened)
     s.check("Matching found the difference", b["type"] == "AMOUNT_MISMATCH", b["detail"])
+    s.people.call(
+        "priya",
+        "POST",
+        "/documents",
+        data={
+            "kind": "SETTLEMENT_CONFIRMATION",
+            "title": f"Sponsor confirmation for {s.run.reference}",
+            "investor_id": who["id"],
+            "transaction_id": s.run.transaction_id,
+        },
+        files={"file": ("confirmation.txt", CONFIRMATION.format(reference=s.run.reference).encode(), "text/plain")},
+    )
+    s.tell(
+        "priya", "Filed the sponsor's letter", "It says that the sponsor's own statement line was typed incorrectly."
+    )
     advice = s.people.call(
         "marcus",
         "POST",

@@ -11,6 +11,7 @@ Rules are tested as plain functions. Everything about money, state, permissions 
 | Messaging | `test_messaging.py` | Outbox, inbox, retries, dead letters, replay |
 | API | `test_api.py` | Tokens, roles, ownership, one-time codes, idempotency, limits, errors |
 | AI | `test_assistant.py`, `test_gateway.py` | Model limits and cost, retrieval, permissions, planted instructions, invented figures, the pause for a person, MCP over HTTP |
+| Document reading | `test_reading.py` | Quote checks, arithmetic on letters, hidden personal data, fallback |
 | Evaluation | `tests/evaluation` | 40 cases with known answers, scored; see [the results](evaluation.md) |
 | Scenarios | `python -m aitp.scenarios` | Six complete stories through API, Kafka and simulators |
 | Browser | `web/e2e` | Four people settling one order, the assistant, a phone-size pass over eleven screens |

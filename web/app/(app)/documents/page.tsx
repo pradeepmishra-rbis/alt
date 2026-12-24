@@ -10,7 +10,7 @@ import { cn } from "@/lib/cn";
 import { day, words } from "@/lib/format";
 import type { Answer, Doc, Investor, Me } from "@/lib/types";
 
-const KINDS = ["SUBSCRIPTION_AGREEMENT", "ACCREDITATION", "TAX_FORM", "CONFIRMATION", "K1"];
+const KINDS = ["SUBSCRIPTION_AGREEMENT", "SETTLEMENT_CONFIRMATION", "ACCREDITATION_LETTER", "TAX_FORM", "K1"];
 
 export default function Documents() {
   const { data, error } = useApi<Doc[]>("/documents");
@@ -59,13 +59,24 @@ function Detail({ doc, staff }: { doc: Doc; staff: boolean }) {
   const [busy, setBusy] = useState(false);
   const latest = doc.versions[0]!;
   const read = latest.extracted;
+  const letter = doc.kind === "SETTLEMENT_CONFIRMATION";
+  async function ask(question: string) {
+    setBusy(true);
+    setAnswer(await act<Answer>("/assistant/questions", { body: { question, document_id: doc.id } }));
+    setBusy(false);
+  }
   return (
     <div className="space-y-5">
       <Card>
         <CardHead title={doc.title} note={`${latest.filename}, version ${latest.version}, uploaded by ${latest.uploaded_by}`}>
           <Button asChild look="quiet" size="sm"><a href={`/api/bff/documents/${doc.id}/content`}><Download className="size-4" /> Download</a></Button>
         </CardHead>
-        {!read ? <p className="px-5 pb-5 text-sm text-muted">Fields are read from subscription agreements only.</p> : (
+        {!read ? (
+          <div className="px-5 pb-5">
+            <p className="text-sm text-muted">Fields are read on upload from subscription agreements only.</p>
+            {staff && letter && <Button className="mt-4" disabled={busy} onClick={() => ask("What does this letter say about the difference between the records?")}>Ask the assistant to read it</Button>}
+          </div>
+        ) : (
           <>
             <ul className="grid px-5 sm:grid-cols-2 sm:gap-x-8">
               {read.fields.map((f) => (
@@ -81,11 +92,7 @@ function Detail({ doc, staff }: { doc: Doc; staff: boolean }) {
             )}
             {staff && (
               <div className="p-5">
-                <Button disabled={busy} onClick={async () => {
-                  setBusy(true);
-                  setAnswer(await act<Answer>("/assistant/questions", { body: { question: "Is this agreement complete, and what does policy require?", document_id: doc.id } }));
-                  setBusy(false);
-                }}>Check against policy</Button>
+                <Button disabled={busy} onClick={() => ask("Is this agreement complete, and what does policy require?")}>Check against policy</Button>
               </div>
             )}
           </>

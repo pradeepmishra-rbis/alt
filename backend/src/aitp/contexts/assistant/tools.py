@@ -35,6 +35,7 @@ from aitp.platform.security import OPERATIONS, STAFF, Principal, Role
 from aitp.platform.telemetry import AI_TOOLS
 
 R = Role
+LONGEST_TEXT = 60_000  # characters, about 25 pages
 
 
 @dataclass(frozen=True)
@@ -270,7 +271,7 @@ def get_document_fields(c: Caller, document_id: uuid.UUID) -> dict:
     who = investor.get(c.session, doc["investor_id"]) if doc["investor_id"] else None
     row = transaction.get(c.session, doc["transaction_id"]) if doc["transaction_id"] else None
     differences = extraction.compare(
-        result,
+        result["values"],
         clock.today(),
         name=who.legal_name if who else None,
         accounts=[a["number"] for a in who.accounts] if who else [],
@@ -283,4 +284,52 @@ def get_document_fields(c: Caller, document_id: uuid.UUID) -> dict:
         **result,
         "differences": differences,
         "complete": not result["missing"] and not differences,
+    }
+
+
+READERS = (*OPERATIONS, R.COMPLIANCE, R.CONTROLLER, R.INVESTOR)
+
+
+@tool(*READERS)
+def list_documents(c: Caller, transaction_ref: str) -> dict:
+    """The files kept for a transaction and for its investor: ID, type, title and date. Not their text."""
+    row = _transaction(c, transaction_ref)
+    files = document.list_for(c.session, c.principal, investor_id=row["investor_id"])
+    mine = [f for f in files if f["transaction_id"] in (None, row["id"])]
+    return {
+        "reference": row["reference"],
+        "documents": [
+            {
+                **{k: f[k] for k in ("id", "kind", "title", "created_at")},
+                "filed_under_this_transaction": f["transaction_id"] == row["id"],
+            }
+            for f in mine[:20]
+        ],
+    }
+
+
+@tool(*READERS)
+def get_document_text(c: Caller, document_id: uuid.UUID) -> dict:
+    """The text of an agreement or a settlement confirmation with tax IDs and emails hidden, and the related record."""
+    doc = document.latest_text(c.session, c.principal, document_id)
+    if doc["kind"] not in ("SUBSCRIPTION_AGREEMENT", "SETTLEMENT_CONFIRMATION"):
+        raise DomainError("Only agreements and settlement confirmations can be read", code="unsupported_document")
+    if len(doc["text"]) > LONGEST_TEXT:
+        raise DomainError("The document is too long to read", code="too_large")
+    text, tax_id = extraction.without_personal_data(doc["text"])
+    who = investor.get(c.session, doc["investor_id"]) if doc["investor_id"] else None
+    row = transaction.get(c.session, doc["transaction_id"]) if doc["transaction_id"] else None
+    return {
+        "document": {k: doc[k] for k in ("id", "title", "version", "kind")},
+        "text": text,
+        "tax_id": tax_id,
+        "instruction_like_text": extraction.instruction_like(text),
+        "record": {
+            "name": who.legal_name if who else None,
+            "accounts": [a["number"] for a in who.accounts] if who else [],
+            "fund": product.get(c.session, row["fund_code"]).name if row else None,
+            "commitment": row["commitment"] if row else None,
+            "reference": row["reference"] if row else None,
+            "amount_due": row["amount_due"] if row else None,
+        },
     }

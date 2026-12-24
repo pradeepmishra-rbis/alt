@@ -20,7 +20,7 @@ flowchart TB
         con --> ver[Evidence check<br/>plain code]
         ver --> rev{{Wait for a person}}
     end
-    tr & el & doc & rec & com -->|person's own token| mcp[MCP server<br/>14 read-only tools]
+    tr & el & doc & rec & com -->|person's own token| mcp[MCP server<br/>16 read-only tools]
     mcp --> svc[Context services<br/>same permission checks as the API]
     svc --> pg[(PostgreSQL + pgvector)]
     con --> gw[AI gateway]
@@ -35,11 +35,11 @@ flowchart TB
 | Supervisor | Picks which specialists to ask, and may send a second round when a finding calls for it |
 | Transaction | Where a transaction stands, why, and what comes next |
 | Eligibility | Explains the recorded decision. It never makes one |
-| Document | Finds missing fields and differences from the record |
+| Document | Reads agreements and sponsor letters. Finds missing fields and differences from the record |
 | Reconciliation | Compares five records and names the likely cause |
 | Compliance | Finds the policy that applies and quotes it |
 
-The supervisor and specialists are deterministic code, with no language model in their control flow. A language model, when configured, only rewrites the consolidated answer. That makes the demonstration repeatable and testable, and it limits what a model can get wrong. The cost is that unusual questions are understood less well than with a model-led planner.
+The supervisor and specialists are deterministic code, with no language model in their control flow. A language model, when configured, reads documents and rewrites the consolidated answer. That makes the demonstration repeatable and testable, and it limits what a model can get wrong. The cost is that unusual questions are understood less well than with a model-led planner.
 
 ## Retrieval
 
@@ -55,6 +55,23 @@ Filtering happens before ranking, so text that a person may not see is never a c
 
 The default embedding is an offline hash of words and word pairs. It matches wording, not meaning. `EMBEDDINGS` in [knowledge.py](../backend/src/aitp/contexts/assistant/knowledge.py) is the one place to change it, and each stored passage names the model that made it.
 
+## Reading documents
+
+| Step | Done by |
+|---|---|
+| Hide tax IDs and email addresses, note text that looks like instructions | Code |
+| Find the fields and quote the words that show each one | Language model, with the text and a form, and no tools |
+| Check that each quote is in the document and contains the value | Code |
+| Compare the values with the platform's record | Code |
+
+A value without proof is not used, and the answer asks a person to check it. When a document gives two values for one field, both are reported.
+
+A sponsor's letter can explain a reconciliation break. Code accepts "a fee was deducted" only if the amount due minus the quoted fee equals the figure on the sponsor's register, and "our figure was wrong" only if the letter says that the full amount was received.
+
+Without a model, agreements are read by their labels, such as "Fund name:", and letters are not read. The same happens when a model fails, and the answer says so.
+
+A quote proves that the document says something, not that it is true. A forged document, or one that hides a false statement in ordinary words, passes this check.
+
 ## Controls
 
 | Risk | Control |
@@ -66,7 +83,7 @@ The default embedding is an offline hash of words and word pairs. It matches wor
 | Advice taken for a decision | Every answer is labelled "Advice, not a system decision" |
 | Untraceable answers | Question, tools used, evidence, model name and review are stored and audited |
 | Provider failure or lock-in | One gateway interface. If a model fails, the offline text is used |
-| Personal data sent to a provider | Tax ID and email are masked before any agent sees them. Names remain |
+| Personal data sent to a provider | Tax ID and email are masked before any agent sees them. Names, account numbers and the rest of a document remain |
 
 Three things the assistant cannot do by construction: import the messaging module, use the ledger's database role, or call a write endpoint. The first is an import contract checked in CI.
 
