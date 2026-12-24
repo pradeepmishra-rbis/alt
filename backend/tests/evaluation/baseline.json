@@ -1,0 +1,23 @@
+{
+  "route": "fixed rules, no language model",
+  "correct": [
+    "break-bank-differs",
+    "break-line-missing",
+    "break-listed-twice",
+    "break-no-letter",
+    "break-unknown-line",
+    "form-complete",
+    "form-gaps",
+    "form-other-amount",
+    "form-planted-text",
+    "policy-confirmed-twice",
+    "policy-redeem",
+    "rules-accreditation",
+    "rules-qualified-purchaser",
+    "rules-two-reasons",
+    "stuck-cash",
+    "stuck-first-approval",
+    "stuck-second-approval",
+    "unknown-order"
+  ]
+}
