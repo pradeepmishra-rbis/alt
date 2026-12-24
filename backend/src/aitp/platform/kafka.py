@@ -33,7 +33,7 @@ def ensure_topics() -> None:
     admin = AdminClient(connection())
     existing = admin.list_topics(timeout=10).topics
     wanted = [
-        NewTopic(t, num_partitions=3, replication_factor=1)
+        NewTopic(t, num_partitions=3, replication_factor=get_settings().kafka_replication)
         for t in (COMMAND_TOPIC, EVENT_TOPIC, DEAD_TOPIC)
         if t not in existing
     ]

@@ -132,12 +132,12 @@ async def unexpected(request: Request, error: Exception) -> JSONResponse:
     return problem(500, "unexpected", "Something went wrong. Quote the correlation ID when reporting it.")
 
 
-@app.get("/health", tags=["service"])
+@app.get("/health", tags=["service"], summary="The process is alive")
 def health() -> dict:
     return {"status": "ok"}
 
 
-@app.get("/ready", tags=["service"])
+@app.get("/ready", tags=["service"], summary="The process can reach its database")
 def ready() -> dict:
     with session_scope() as session:
         session.execute(text("SELECT 1"))

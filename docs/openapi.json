@@ -1,0 +1,3084 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "Alternative Investment Transaction Platform",
+  "description": "Demonstration platform. Synthetic data only. No real accounts, trades or institutions.",
+  "version": "1.0.0"
+ },
+ "paths": {
+  "/health": {
+   "get": {
+    "tags": [
+     "service"
+    ],
+    "summary": "The process is alive",
+    "operationId": "health_health_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "type": "object",
+         "title": "Response Health Health Get"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/ready": {
+   "get": {
+    "tags": [
+     "service"
+    ],
+    "summary": "The process can reach its database",
+    "operationId": "ready_ready_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "type": "object",
+         "title": "Response Ready Ready Get"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/me": {
+   "get": {
+    "tags": [
+     "session"
+    ],
+    "summary": "Who is signed in, and their roles",
+    "operationId": "me_api_v1_me_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "type": "object",
+         "title": "Response Me Api V1 Me Get"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/dashboard": {
+   "get": {
+    "tags": [
+     "overview"
+    ],
+    "summary": "Counts, totals, weekly commitments and open work",
+    "operationId": "dashboard_api_v1_dashboard_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "type": "object",
+         "title": "Response Dashboard Api V1 Dashboard Get"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/alerts": {
+   "get": {
+    "tags": [
+     "overview"
+    ],
+    "summary": "Recent alerts",
+    "operationId": "alerts_api_v1_alerts_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "additionalProperties": true,
+          "type": "object"
+         },
+         "type": "array",
+         "title": "Response Alerts Api V1 Alerts Get"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/investors": {
+   "get": {
+    "tags": [
+     "investors"
+    ],
+    "summary": "Investors, with personal data masked",
+    "operationId": "investors_api_v1_investors_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "additionalProperties": true
+         },
+         "title": "Response Investors Api V1 Investors Get"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "investors"
+    ],
+    "summary": "Create a synthetic investor and account",
+    "operationId": "create_investor_api_v1_investors_post",
+    "parameters": [
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "minLength": 8,
+       "maxLength": 120,
+       "title": "Idempotency-Key"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/NewInvestor"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Create Investor Api V1 Investors Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/investors/{investor_id}/simulated-kyc": {
+   "post": {
+    "tags": [
+     "investors"
+    ],
+    "summary": "Record the result of a simulated identity check",
+    "operationId": "simulated_kyc_api_v1_investors__investor_id__simulated_kyc_post",
+    "parameters": [
+     {
+      "name": "investor_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Investor Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Kyc"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Simulated Kyc Api V1 Investors  Investor Id  Simulated Kyc Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/simulated-deposits": {
+   "post": {
+    "tags": [
+     "investors"
+    ],
+    "summary": "Add simulated cash to an account",
+    "description": "Adds pretend cash so demonstrations can recover from a shortfall.",
+    "operationId": "simulated_deposit_api_v1_simulated_deposits_post",
+    "parameters": [
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "minLength": 8,
+       "maxLength": 120,
+       "title": "Idempotency-Key"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Deposit"
+       }
+      }
+     }
+    },
+    "responses": {
+     "202": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Simulated Deposit Api V1 Simulated Deposits Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/funds": {
+   "get": {
+    "tags": [
+     "products"
+    ],
+    "summary": "Funds and their latest NAV",
+    "operationId": "funds_api_v1_funds_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/FundView"
+         },
+         "type": "array",
+         "title": "Response Funds Api V1 Funds Get"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/funds/{code}": {
+   "get": {
+    "tags": [
+     "products"
+    ],
+    "summary": "One fund with its NAV history",
+    "operationId": "fund_api_v1_funds__code__get",
+    "parameters": [
+     {
+      "name": "code",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Code"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FundView"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/funds/{code}/nav": {
+   "post": {
+    "tags": [
+     "products"
+    ],
+    "summary": "Publish a NAV",
+    "operationId": "publish_nav_api_v1_funds__code__nav_post",
+    "parameters": [
+     {
+      "name": "code",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Code"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Nav"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FundView"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/transactions": {
+   "get": {
+    "tags": [
+     "transactions"
+    ],
+    "summary": "Search subscriptions",
+    "operationId": "transactions_api_v1_transactions_get",
+    "parameters": [
+     {
+      "name": "state",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "array",
+         "items": {
+          "type": "string"
+         }
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "State"
+      }
+     },
+     {
+      "name": "fund_code",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Fund Code"
+      }
+     },
+     {
+      "name": "q",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 100
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Q"
+      }
+     },
+     {
+      "name": "minimum",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Minimum"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 200,
+       "minimum": 1,
+       "default": 50,
+       "title": "Limit"
+      }
+     },
+     {
+      "name": "offset",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 0,
+       "default": 0,
+       "title": "Offset"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Transactions Api V1 Transactions Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "transactions"
+    ],
+    "summary": "Create a draft subscription",
+    "operationId": "create_transaction_api_v1_transactions_post",
+    "parameters": [
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "minLength": 8,
+       "maxLength": 120,
+       "title": "Idempotency-Key"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/NewSubscription"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Create Transaction Api V1 Transactions Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/transactions/{transaction_id}": {
+   "get": {
+    "tags": [
+     "transactions"
+    ],
+    "summary": "Everything about one subscription, and what the caller may do next",
+    "operationId": "transaction_detail_api_v1_transactions__transaction_id__get",
+    "parameters": [
+     {
+      "name": "transaction_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Transaction Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Transaction Detail Api V1 Transactions  Transaction Id  Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/transactions/{transaction_id}/audit": {
+   "get": {
+    "tags": [
+     "transactions"
+    ],
+    "summary": "Audit records, with the hash chain checked",
+    "operationId": "transaction_audit_api_v1_transactions__transaction_id__audit_get",
+    "parameters": [
+     {
+      "name": "transaction_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Transaction Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Transaction Audit Api V1 Transactions  Transaction Id  Audit Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/transactions/{transaction_id}/sign": {
+   "post": {
+    "tags": [
+     "transactions"
+    ],
+    "summary": "Record that the synthetic agreement was signed",
+    "operationId": "sign_api_v1_transactions__transaction_id__sign_post",
+    "parameters": [
+     {
+      "name": "transaction_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Transaction Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Sign Api V1 Transactions  Transaction Id  Sign Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/transactions/{transaction_id}/submit": {
+   "post": {
+    "tags": [
+     "transactions"
+    ],
+    "summary": "Submit for checks",
+    "operationId": "submit_api_v1_transactions__transaction_id__submit_post",
+    "parameters": [
+     {
+      "name": "transaction_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Transaction Id"
+      }
+     },
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "minLength": 8,
+       "maxLength": 120,
+       "title": "Idempotency-Key"
+      }
+     }
+    ],
+    "responses": {
+     "202": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Submit Api V1 Transactions  Transaction Id  Submit Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/transactions/{transaction_id}/cancel": {
+   "post": {
+    "tags": [
+     "transactions"
+    ],
+    "summary": "Ask to cancel before settlement",
+    "operationId": "cancel_api_v1_transactions__transaction_id__cancel_post",
+    "parameters": [
+     {
+      "name": "transaction_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Transaction Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Reason"
+       }
+      }
+     }
+    },
+    "responses": {
+     "202": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Cancel Api V1 Transactions  Transaction Id  Cancel Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/transactions/{transaction_id}/decision": {
+   "post": {
+    "tags": [
+     "transactions"
+    ],
+    "summary": "Approve or reject. Needs a one-time code",
+    "operationId": "decide_api_v1_transactions__transaction_id__decision_post",
+    "parameters": [
+     {
+      "name": "transaction_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Transaction Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Decision"
+       }
+      }
+     }
+    },
+    "responses": {
+     "202": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "anyOf": [
+          {
+           "type": "object",
+           "additionalProperties": true
+          },
+          {
+           "type": "null"
+          }
+         ],
+         "title": "Response Decide Api V1 Transactions  Transaction Id  Decision Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/transactions/{transaction_id}/instruct": {
+   "post": {
+    "tags": [
+     "transactions"
+    ],
+    "summary": "Release the settlement instruction. Needs a one-time code",
+    "operationId": "instruct_api_v1_transactions__transaction_id__instruct_post",
+    "parameters": [
+     {
+      "name": "transaction_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Transaction Id"
+      }
+     },
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "minLength": 8,
+       "maxLength": 120,
+       "title": "Idempotency-Key"
+      }
+     }
+    ],
+    "responses": {
+     "202": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Instruct Api V1 Transactions  Transaction Id  Instruct Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/transactions/{transaction_id}/accept-partial": {
+   "post": {
+    "tags": [
+     "transactions"
+    ],
+    "summary": "Propose or confirm a partial settlement",
+    "operationId": "accept_partial_api_v1_transactions__transaction_id__accept_partial_post",
+    "parameters": [
+     {
+      "name": "transaction_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Transaction Id"
+      }
+     }
+    ],
+    "responses": {
+     "202": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Accept Partial Api V1 Transactions  Transaction Id  Accept Partial Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/transactions/{transaction_id}/{action}": {
+   "post": {
+    "tags": [
+     "transactions"
+    ],
+    "summary": "Re-evaluate, close, retry or abandon",
+    "operationId": "repair_api_v1_transactions__transaction_id___action__post",
+    "parameters": [
+     {
+      "name": "transaction_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Transaction Id"
+      }
+     },
+     {
+      "name": "action",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "enum": [
+        "retry",
+        "re-evaluate",
+        "close",
+        "abandon"
+       ],
+       "type": "string",
+       "title": "Action"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Reason"
+       }
+      }
+     }
+    },
+    "responses": {
+     "202": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Repair Api V1 Transactions  Transaction Id   Action  Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/delegations": {
+   "post": {
+    "tags": [
+     "transactions"
+    ],
+    "summary": "Delegate approvals for a period",
+    "operationId": "delegate_api_v1_delegations_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/NewDelegation"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "type": "object",
+         "title": "Response Delegate Api V1 Delegations Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/ledger/journals": {
+   "get": {
+    "tags": [
+     "ledger"
+    ],
+    "summary": "Posted journals",
+    "operationId": "journals_api_v1_ledger_journals_get",
+    "parameters": [
+     {
+      "name": "reference",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 64
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Reference"
+      }
+     },
+     {
+      "name": "account",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Account"
+      }
+     },
+     {
+      "name": "purpose",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Purpose"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 500,
+       "minimum": 1,
+       "default": 100,
+       "title": "Limit"
+      }
+     },
+     {
+      "name": "offset",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 0,
+       "default": 0,
+       "title": "Offset"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "additionalProperties": true
+         },
+         "title": "Response Journals Api V1 Ledger Journals Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/ledger/trial-balance": {
+   "get": {
+    "tags": [
+     "ledger"
+    ],
+    "summary": "Trial balance, and whether it is even",
+    "operationId": "trial_balance_api_v1_ledger_trial_balance_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "type": "object",
+         "title": "Response Trial Balance Api V1 Ledger Trial Balance Get"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/ledger/adjustments": {
+   "get": {
+    "tags": [
+     "ledger"
+    ],
+    "summary": "Adjustment requests",
+    "operationId": "adjustments_api_v1_ledger_adjustments_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "additionalProperties": true,
+          "type": "object"
+         },
+         "type": "array",
+         "title": "Response Adjustments Api V1 Ledger Adjustments Get"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "ledger"
+    ],
+    "summary": "Request a reversal or an adjustment",
+    "operationId": "request_adjustment_api_v1_ledger_adjustments_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/NewAdjustment"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "type": "object",
+         "title": "Response Request Adjustment Api V1 Ledger Adjustments Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/ledger/adjustments/{request_id}/decision": {
+   "post": {
+    "tags": [
+     "ledger"
+    ],
+    "summary": "Approve or refuse an adjustment. Needs a one-time code",
+    "operationId": "decide_adjustment_api_v1_ledger_adjustments__request_id__decision_post",
+    "parameters": [
+     {
+      "name": "request_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Request Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Decision"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Decide Adjustment Api V1 Ledger Adjustments  Request Id  Decision Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/positions": {
+   "get": {
+    "tags": [
+     "positions"
+    ],
+    "summary": "Positions: committed, called, funded and current value",
+    "operationId": "positions_api_v1_positions_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "additionalProperties": true,
+          "type": "object"
+         },
+         "type": "array",
+         "title": "Response Positions Api V1 Positions Get"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/positions/{position_id}/activity": {
+   "post": {
+    "tags": [
+     "positions"
+    ],
+    "summary": "Record a capital call or a distribution",
+    "operationId": "position_activity_api_v1_positions__position_id__activity_post",
+    "parameters": [
+     {
+      "name": "position_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Position Id"
+      }
+     },
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "minLength": 8,
+       "maxLength": 120,
+       "title": "Idempotency-Key"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/NewActivity"
+       }
+      }
+     }
+    },
+    "responses": {
+     "202": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Position Activity Api V1 Positions  Position Id  Activity Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/reconciliation": {
+   "get": {
+    "tags": [
+     "reconciliation"
+    ],
+    "summary": "Matches, breaks, runs and files",
+    "operationId": "reconciliation_summary_api_v1_reconciliation_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "type": "object",
+         "title": "Response Reconciliation Summary Api V1 Reconciliation Get"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/reconciliation/runs": {
+   "post": {
+    "tags": [
+     "reconciliation"
+    ],
+    "summary": "Run matching now",
+    "operationId": "run_reconciliation_api_v1_reconciliation_runs_post",
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "type": "object",
+         "title": "Response Run Reconciliation Api V1 Reconciliation Runs Post"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/reconciliation/breaks/{break_id}/proposal": {
+   "post": {
+    "tags": [
+     "reconciliation"
+    ],
+    "summary": "Propose how to resolve a break",
+    "operationId": "propose_api_v1_reconciliation_breaks__break_id__proposal_post",
+    "parameters": [
+     {
+      "name": "break_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Break Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Proposal"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Propose Api V1 Reconciliation Breaks  Break Id  Proposal Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/reconciliation/breaks/{break_id}/decision": {
+   "post": {
+    "tags": [
+     "reconciliation"
+    ],
+    "summary": "Approve or refuse the proposal. Needs a one-time code",
+    "operationId": "decide_break_api_v1_reconciliation_breaks__break_id__decision_post",
+    "parameters": [
+     {
+      "name": "break_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Break Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Decision"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Decide Break Api V1 Reconciliation Breaks  Break Id  Decision Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/documents": {
+   "get": {
+    "tags": [
+     "documents"
+    ],
+    "summary": "Documents the caller may see",
+    "operationId": "documents_api_v1_documents_get",
+    "parameters": [
+     {
+      "name": "transaction_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "uuid"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Transaction Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "additionalProperties": true
+         },
+         "title": "Response Documents Api V1 Documents Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "documents"
+    ],
+    "summary": "Upload a synthetic document",
+    "operationId": "upload_api_v1_documents_post",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_upload_api_v1_documents_post"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Upload Api V1 Documents Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/documents/{document_id}/content": {
+   "get": {
+    "tags": [
+     "documents"
+    ],
+    "summary": "Download a document version",
+    "operationId": "download_api_v1_documents__document_id__content_get",
+    "parameters": [
+     {
+      "name": "document_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Document Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/assistant/questions": {
+   "get": {
+    "tags": [
+     "assistant"
+    ],
+    "summary": "The caller's earlier questions",
+    "operationId": "conversations_api_v1_assistant_questions_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "additionalProperties": true,
+          "type": "object"
+         },
+         "type": "array",
+         "title": "Response Conversations Api V1 Assistant Questions Get"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "assistant"
+    ],
+    "summary": "Ask the assistant",
+    "operationId": "ask_api_v1_assistant_questions_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Question"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "type": "object",
+         "title": "Response Ask Api V1 Assistant Questions Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/assistant/questions/{run_id}/review": {
+   "post": {
+    "tags": [
+     "assistant"
+    ],
+    "summary": "Accept or reject the advice",
+    "operationId": "review_api_v1_assistant_questions__run_id__review_post",
+    "parameters": [
+     {
+      "name": "run_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Run Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Review"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Review Api V1 Assistant Questions  Run Id  Review Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/partner/settlement-replies": {
+   "post": {
+    "tags": [
+     "partners"
+    ],
+    "summary": "Receive a sponsor's answer",
+    "operationId": "settlement_reply_api_v1_partner_settlement_replies_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SponsorReply"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "202": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "type": "object",
+         "title": "Response Settlement Reply Api V1 Partner Settlement Replies Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/partner/files": {
+   "post": {
+    "tags": [
+     "partners"
+    ],
+    "summary": "Receive a batch file with its manifest",
+    "operationId": "partner_file_api_v1_partner_files_post",
+    "requestBody": {
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_partner_file_api_v1_partner_files_post"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "type": "object",
+         "title": "Response Partner File Api V1 Partner Files Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/operations": {
+   "get": {
+    "tags": [
+     "operations"
+    ],
+    "summary": "Queues, consumers and failed messages",
+    "operationId": "operations_api_v1_operations_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "type": "object",
+         "title": "Response Operations Api V1 Operations Get"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/operations/dead-letters/{letter_id}/replay": {
+   "post": {
+    "tags": [
+     "operations"
+    ],
+    "summary": "Replay a failed message",
+    "operationId": "replay_dead_letter_api_v1_operations_dead_letters__letter_id__replay_post",
+    "parameters": [
+     {
+      "name": "letter_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Letter Id"
+      }
+     }
+    ],
+    "responses": {
+     "202": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Replay Dead Letter Api V1 Operations Dead Letters  Letter Id  Replay Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/operations/events/{event_id}/redeliver": {
+   "post": {
+    "tags": [
+     "operations"
+    ],
+    "summary": "Deliver an old message again, to show that repeats are ignored",
+    "description": "Send a published message again under the same ID, to show that repeats are ignored.",
+    "operationId": "redeliver_api_v1_operations_events__event_id__redeliver_post",
+    "parameters": [
+     {
+      "name": "event_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Event Id"
+      }
+     }
+    ],
+    "responses": {
+     "202": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Redeliver Api V1 Operations Events  Event Id  Redeliver Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/controls/report": {
+   "get": {
+    "tags": [
+     "operations"
+    ],
+    "summary": "Synthetic control report over all transactions",
+    "operationId": "control_report_api_v1_controls_report_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "type": "object",
+         "title": "Response Control Report Api V1 Controls Report Get"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/architecture": {
+   "get": {
+    "tags": [
+     "operations"
+    ],
+    "summary": "Live facts for the architecture screen",
+    "description": "Facts for the architecture screen, read from the running code rather than written by hand.",
+    "operationId": "architecture_api_v1_architecture_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "type": "object",
+         "title": "Response Architecture Api V1 Architecture Get"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/demo/scenarios": {
+   "get": {
+    "tags": [
+     "demonstration"
+    ],
+    "summary": "The six demonstration scenarios",
+    "operationId": "list_scenarios_api_v1_demo_scenarios_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "type": "object",
+         "title": "Response List Scenarios Api V1 Demo Scenarios Get"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/demo/scenarios/{number}/runs": {
+   "post": {
+    "tags": [
+     "demonstration"
+    ],
+    "summary": "Start a scenario",
+    "operationId": "start_api_v1_demo_scenarios__number__runs_post",
+    "parameters": [
+     {
+      "name": "number",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Number"
+      }
+     }
+    ],
+    "responses": {
+     "202": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Start Api V1 Demo Scenarios  Number  Runs Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/demo/runs/{run_id}": {
+   "get": {
+    "tags": [
+     "demonstration"
+    ],
+    "summary": "Progress of a scenario",
+    "operationId": "get_run_api_v1_demo_runs__run_id__get",
+    "parameters": [
+     {
+      "name": "run_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Run Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Get Run Api V1 Demo Runs  Run Id  Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ "components": {
+  "schemas": {
+   "Body_partner_file_api_v1_partner_files_post": {
+    "properties": {
+     "file": {
+      "type": "string",
+      "format": "binary",
+      "contentMediaType": "application/octet-stream",
+      "title": "File"
+     },
+     "sha256": {
+      "type": "string",
+      "title": "Sha256"
+     },
+     "record_count": {
+      "type": "integer",
+      "title": "Record Count"
+     },
+     "amount_total": {
+      "type": "string",
+      "title": "Amount Total"
+     }
+    },
+    "type": "object",
+    "required": [
+     "file",
+     "sha256",
+     "record_count",
+     "amount_total"
+    ],
+    "title": "Body_partner_file_api_v1_partner_files_post"
+   },
+   "Body_upload_api_v1_documents_post": {
+    "properties": {
+     "file": {
+      "type": "string",
+      "format": "binary",
+      "contentMediaType": "application/octet-stream",
+      "title": "File"
+     },
+     "kind": {
+      "type": "string",
+      "title": "Kind"
+     },
+     "title": {
+      "type": "string",
+      "maxLength": 200,
+      "title": "Title"
+     },
+     "investor_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Investor Id"
+     },
+     "transaction_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Transaction Id"
+     },
+     "document_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Document Id"
+     }
+    },
+    "type": "object",
+    "required": [
+     "file",
+     "kind",
+     "title",
+     "investor_id"
+    ],
+    "title": "Body_upload_api_v1_documents_post"
+   },
+   "Decision": {
+    "properties": {
+     "approve": {
+      "type": "boolean",
+      "title": "Approve"
+     },
+     "reason": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 500
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reason"
+     }
+    },
+    "type": "object",
+    "required": [
+     "approve"
+    ],
+    "title": "Decision"
+   },
+   "Deposit": {
+    "properties": {
+     "investor_account": {
+      "type": "string",
+      "maxLength": 20,
+      "title": "Investor Account"
+     },
+     "amount": {
+      "anyOf": [
+       {
+        "type": "number",
+        "maximum": 50000000.0,
+        "exclusiveMinimum": 0.0
+       },
+       {
+        "type": "string"
+       }
+      ],
+      "title": "Amount"
+     }
+    },
+    "type": "object",
+    "required": [
+     "investor_account",
+     "amount"
+    ],
+    "title": "Deposit"
+   },
+   "FundView": {
+    "properties": {
+     "code": {
+      "type": "string",
+      "title": "Code"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "asset_class": {
+      "type": "string",
+      "title": "Asset Class"
+     },
+     "sponsor_code": {
+      "type": "string",
+      "title": "Sponsor Code"
+     },
+     "sponsor_name": {
+      "type": "string",
+      "title": "Sponsor Name"
+     },
+     "currency": {
+      "type": "string",
+      "title": "Currency"
+     },
+     "minimum_investment": {
+      "type": "string",
+      "title": "Minimum Investment"
+     },
+     "initial_call_pct": {
+      "type": "string",
+      "title": "Initial Call Pct"
+     },
+     "requires_qualified_purchaser": {
+      "type": "boolean",
+      "title": "Requires Qualified Purchaser"
+     },
+     "risk_level": {
+      "type": "string",
+      "title": "Risk Level"
+     },
+     "status": {
+      "type": "string",
+      "title": "Status"
+     },
+     "window_opens": {
+      "type": "string",
+      "format": "date",
+      "title": "Window Opens"
+     },
+     "window_closes": {
+      "type": "string",
+      "format": "date",
+      "title": "Window Closes"
+     },
+     "window_open": {
+      "type": "boolean",
+      "title": "Window Open"
+     },
+     "liquidity": {
+      "type": "string",
+      "title": "Liquidity"
+     },
+     "lockup_months": {
+      "type": "integer",
+      "title": "Lockup Months"
+     },
+     "units_outstanding": {
+      "type": "string",
+      "title": "Units Outstanding"
+     },
+     "summary": {
+      "type": "string",
+      "title": "Summary"
+     },
+     "nav_per_unit": {
+      "type": "string",
+      "title": "Nav Per Unit"
+     },
+     "nav_date": {
+      "type": "string",
+      "format": "date",
+      "title": "Nav Date"
+     },
+     "nav_history": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "type": "array",
+      "title": "Nav History"
+     }
+    },
+    "type": "object",
+    "required": [
+     "code",
+     "name",
+     "asset_class",
+     "sponsor_code",
+     "sponsor_name",
+     "currency",
+     "minimum_investment",
+     "initial_call_pct",
+     "requires_qualified_purchaser",
+     "risk_level",
+     "status",
+     "window_opens",
+     "window_closes",
+     "window_open",
+     "liquidity",
+     "lockup_months",
+     "units_outstanding",
+     "summary",
+     "nav_per_unit",
+     "nav_date",
+     "nav_history"
+    ],
+    "title": "FundView"
+   },
+   "HTTPValidationError": {
+    "properties": {
+     "detail": {
+      "items": {
+       "$ref": "#/components/schemas/ValidationError"
+      },
+      "type": "array",
+      "title": "Detail"
+     }
+    },
+    "type": "object",
+    "title": "HTTPValidationError"
+   },
+   "Kyc": {
+    "properties": {
+     "status": {
+      "type": "string",
+      "enum": [
+       "VERIFIED",
+       "REVIEW"
+      ],
+      "title": "Status"
+     }
+    },
+    "type": "object",
+    "required": [
+     "status"
+    ],
+    "title": "Kyc"
+   },
+   "Line": {
+    "properties": {
+     "account": {
+      "type": "string",
+      "title": "Account"
+     },
+     "side": {
+      "type": "string",
+      "enum": [
+       "D",
+       "C"
+      ],
+      "title": "Side"
+     },
+     "amount": {
+      "anyOf": [
+       {
+        "type": "number",
+        "exclusiveMinimum": 0.0
+       },
+       {
+        "type": "string"
+       }
+      ],
+      "title": "Amount"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "account",
+     "side",
+     "amount"
+    ],
+    "title": "Line"
+   },
+   "Nav": {
+    "properties": {
+     "nav_per_unit": {
+      "anyOf": [
+       {
+        "type": "number",
+        "exclusiveMinimum": 0.0
+       },
+       {
+        "type": "string"
+       }
+      ],
+      "title": "Nav Per Unit"
+     },
+     "valuation_date": {
+      "type": "string",
+      "format": "date",
+      "title": "Valuation Date"
+     }
+    },
+    "type": "object",
+    "required": [
+     "nav_per_unit",
+     "valuation_date"
+    ],
+    "title": "Nav"
+   },
+   "NewActivity": {
+    "properties": {
+     "kind": {
+      "type": "string",
+      "enum": [
+       "CAPITAL_CALL",
+       "DISTRIBUTION"
+      ],
+      "title": "Kind"
+     },
+     "amount": {
+      "anyOf": [
+       {
+        "type": "number",
+        "exclusiveMinimum": 0.0
+       },
+       {
+        "type": "string"
+       }
+      ],
+      "title": "Amount"
+     }
+    },
+    "type": "object",
+    "required": [
+     "kind",
+     "amount"
+    ],
+    "title": "NewActivity"
+   },
+   "NewAdjustment": {
+    "properties": {
+     "reason": {
+      "type": "string",
+      "maxLength": 500,
+      "minLength": 5,
+      "title": "Reason"
+     },
+     "journal_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Journal Id"
+     },
+     "lines": {
+      "anyOf": [
+       {
+        "items": {
+         "$ref": "#/components/schemas/Line"
+        },
+        "type": "array",
+        "maxItems": 20
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Lines"
+     }
+    },
+    "type": "object",
+    "required": [
+     "reason"
+    ],
+    "title": "NewAdjustment"
+   },
+   "NewDelegation": {
+    "properties": {
+     "role": {
+      "type": "string",
+      "title": "Role"
+     },
+     "to_user": {
+      "type": "string",
+      "maxLength": 120,
+      "title": "To User"
+     },
+     "starts": {
+      "type": "string",
+      "format": "date",
+      "title": "Starts"
+     },
+     "ends": {
+      "type": "string",
+      "format": "date",
+      "title": "Ends"
+     }
+    },
+    "type": "object",
+    "required": [
+     "role",
+     "to_user",
+     "starts",
+     "ends"
+    ],
+    "title": "NewDelegation"
+   },
+   "NewInvestor": {
+    "properties": {
+     "legal_name": {
+      "type": "string",
+      "maxLength": 120,
+      "minLength": 2,
+      "title": "Legal Name"
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "INDIVIDUAL",
+       "ENTITY"
+      ],
+      "title": "Kind",
+      "default": "INDIVIDUAL"
+     },
+     "email": {
+      "type": "string",
+      "maxLength": 200,
+      "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
+      "title": "Email"
+     },
+     "tax_id": {
+      "type": "string",
+      "maxLength": 20,
+      "minLength": 4,
+      "title": "Tax Id"
+     },
+     "country": {
+      "type": "string",
+      "pattern": "^[A-Z]{2}$",
+      "title": "Country",
+      "default": "US"
+     },
+     "risk_class": {
+      "type": "string",
+      "enum": [
+       "CONSERVATIVE",
+       "MODERATE",
+       "AGGRESSIVE"
+      ],
+      "title": "Risk Class",
+      "default": "MODERATE"
+     },
+     "annual_income": {
+      "anyOf": [
+       {
+        "type": "number",
+        "minimum": 0.0
+       },
+       {
+        "type": "string"
+       }
+      ],
+      "title": "Annual Income"
+     },
+     "net_worth": {
+      "anyOf": [
+       {
+        "type": "number",
+        "minimum": 0.0
+       },
+       {
+        "type": "string"
+       }
+      ],
+      "title": "Net Worth"
+     },
+     "investable_assets": {
+      "anyOf": [
+       {
+        "type": "number",
+        "minimum": 0.0
+       },
+       {
+        "type": "string"
+       }
+      ],
+      "title": "Investable Assets"
+     },
+     "accredited": {
+      "type": "boolean",
+      "title": "Accredited",
+      "default": false
+     },
+     "accreditation_expires": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Accreditation Expires"
+     },
+     "qualified_purchaser": {
+      "type": "boolean",
+      "title": "Qualified Purchaser",
+      "default": false
+     },
+     "documents_on_file": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Documents On File",
+      "default": []
+     }
+    },
+    "type": "object",
+    "required": [
+     "legal_name",
+     "email",
+     "tax_id",
+     "annual_income",
+     "net_worth",
+     "investable_assets"
+    ],
+    "title": "NewInvestor"
+   },
+   "NewSubscription": {
+    "properties": {
+     "investor_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Investor Id"
+     },
+     "investor_account": {
+      "type": "string",
+      "maxLength": 20,
+      "title": "Investor Account"
+     },
+     "fund_code": {
+      "type": "string",
+      "maxLength": 20,
+      "title": "Fund Code"
+     },
+     "commitment": {
+      "anyOf": [
+       {
+        "type": "number",
+        "exclusiveMinimum": 0.0
+       },
+       {
+        "type": "string"
+       }
+      ],
+      "title": "Commitment"
+     },
+     "agreement_signed": {
+      "type": "boolean",
+      "title": "Agreement Signed",
+      "default": false
+     }
+    },
+    "type": "object",
+    "required": [
+     "investor_id",
+     "investor_account",
+     "fund_code",
+     "commitment"
+    ],
+    "title": "NewSubscription"
+   },
+   "Proposal": {
+    "properties": {
+     "action": {
+      "type": "string",
+      "title": "Action"
+     },
+     "note": {
+      "type": "string",
+      "maxLength": 1000,
+      "title": "Note"
+     },
+     "assistant_run_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Assistant Run Id"
+     }
+    },
+    "type": "object",
+    "required": [
+     "action",
+     "note"
+    ],
+    "title": "Proposal"
+   },
+   "Question": {
+    "properties": {
+     "question": {
+      "type": "string",
+      "maxLength": 1000,
+      "minLength": 3,
+      "title": "Question"
+     },
+     "document_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Document Id"
+     }
+    },
+    "type": "object",
+    "required": [
+     "question"
+    ],
+    "title": "Question"
+   },
+   "Reason": {
+    "properties": {
+     "reason": {
+      "type": "string",
+      "maxLength": 500,
+      "minLength": 3,
+      "title": "Reason"
+     }
+    },
+    "type": "object",
+    "required": [
+     "reason"
+    ],
+    "title": "Reason"
+   },
+   "Review": {
+    "properties": {
+     "accept": {
+      "type": "boolean",
+      "title": "Accept"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 500
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     }
+    },
+    "type": "object",
+    "required": [
+     "accept"
+    ],
+    "title": "Review"
+   },
+   "SponsorReply": {
+    "properties": {
+     "instruction_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Instruction Id"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "CONFIRMED",
+       "REJECTED"
+      ],
+      "title": "Status"
+     },
+     "amount": {
+      "anyOf": [
+       {
+        "type": "number",
+        "minimum": 0.0
+       },
+       {
+        "type": "string"
+       }
+      ],
+      "title": "Amount",
+      "default": "0"
+     },
+     "sponsor_reference": {
+      "type": "string",
+      "maxLength": 60,
+      "title": "Sponsor Reference"
+     },
+     "reason": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 500
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reason"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "instruction_id",
+     "status",
+     "sponsor_reference"
+    ],
+    "title": "SponsorReply",
+    "description": "Canonical form of a sponsor's answer, whichever channel it came through."
+   },
+   "ValidationError": {
+    "properties": {
+     "loc": {
+      "items": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "integer"
+        }
+       ]
+      },
+      "type": "array",
+      "title": "Location"
+     },
+     "msg": {
+      "type": "string",
+      "title": "Message"
+     },
+     "type": {
+      "type": "string",
+      "title": "Error Type"
+     },
+     "input": {
+      "title": "Input"
+     },
+     "ctx": {
+      "type": "object",
+      "title": "Context"
+     }
+    },
+    "type": "object",
+    "required": [
+     "loc",
+     "msg",
+     "type"
+    ],
+    "title": "ValidationError"
+   }
+  }
+ }
+}

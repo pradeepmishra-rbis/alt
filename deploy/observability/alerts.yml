@@ -24,17 +24,17 @@ groups:
   - name: backlog
     rules:
       - alert: OutboxStuck
-        expr: aitp_outbox_oldest_seconds > 60
+        expr: aitp_outbox_oldest_seconds{job="worker"} > 60
         for: 2m
         labels: { severity: page }
         annotations: { summary: "A message has waited more than a minute to be published" }
       - alert: DeadLetters
-        expr: aitp_dead_letters_open > 0
+        expr: aitp_dead_letters_open{job="worker"} > 0
         for: 1m
         labels: { severity: page }
         annotations: { summary: "A message failed every retry and waits for a person" }
       - alert: ReconciliationLate
-        expr: time() - aitp_reconciliation_last_success_timestamp_seconds > 900
+        expr: time() - aitp_reconciliation_last_success_timestamp_seconds{job="worker"} > 900
         for: 5m
         labels: { severity: page }
         annotations: { summary: "Matching has not finished in 15 minutes" }

@@ -15,7 +15,7 @@ Viewer = Annotated[Principal, Depends(allow(*STAFF, Role.ADMIN))]
 runs: OrderedDict[str, scenarios.Run] = OrderedDict()
 
 
-@router.get("/scenarios")
+@router.get("/scenarios", summary="The six demonstration scenarios")
 def list_scenarios(_: Viewer) -> dict:
     return {
         "scenarios": [{"number": n, "title": t, "summary": s} for n, (t, s) in scenarios.TITLES.items()],
@@ -23,7 +23,7 @@ def list_scenarios(_: Viewer) -> dict:
     }
 
 
-@router.post("/scenarios/{number}/runs", status_code=202)
+@router.post("/scenarios/{number}/runs", status_code=202, summary="Start a scenario")
 def start(number: int, _: Viewer) -> dict:
     if number not in scenarios.STORIES:
         raise NotFound("No such scenario")
@@ -37,7 +37,7 @@ def start(number: int, _: Viewer) -> dict:
     return run.view()
 
 
-@router.get("/runs/{run_id}")
+@router.get("/runs/{run_id}", summary="Progress of a scenario")
 def get_run(run_id: str, _: Viewer) -> dict:
     if run_id not in runs:
         raise NotFound("No such run")

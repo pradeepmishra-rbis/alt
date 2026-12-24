@@ -20,6 +20,7 @@ class Settings(BaseSettings):
     ledger_database_url: str = "postgresql+psycopg://aitp_ledger:aitp_ledger@localhost:5432/aitp"
     redis_url: str = "redis://localhost:6379/0"
     kafka_bootstrap: str = "localhost:19092"
+    kafka_replication: int = 1
     kafka_username: str = ""
     kafka_password: str = ""
 

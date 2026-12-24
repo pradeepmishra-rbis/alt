@@ -4,6 +4,7 @@ import functools
 import inspect
 from collections.abc import Callable
 from typing import Any
+from urllib.parse import urlsplit
 
 import anyio.to_thread
 import uvicorn
@@ -90,11 +91,12 @@ def create() -> MCPServer:
 
 
 def create_app():
+    public_host = urlsplit(get_settings().mcp_url).hostname
     return create().streamable_http_app(
         stateless_http=True,
         json_response=True,
         host="0.0.0.0",  # noqa: S104
-        transport_security=TransportSecuritySettings(allowed_hosts=["localhost:*", "127.0.0.1:*", "mcp:*"]),
+        transport_security=TransportSecuritySettings(allowed_hosts=["localhost:*", "127.0.0.1:*", f"{public_host}:*"]),
     )
 
 

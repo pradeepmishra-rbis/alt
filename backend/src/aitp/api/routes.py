@@ -64,7 +64,7 @@ class Decision(BaseModel):
 # Session
 
 
-@router.get("/me", tags=["session"])
+@router.get("/me", tags=["session"], summary="Who is signed in, and their roles")
 def me(principal: CurrentUser) -> dict:
     return {
         "id": principal.subject,
@@ -77,12 +77,12 @@ def me(principal: CurrentUser) -> dict:
 # Overview
 
 
-@router.get("/dashboard", tags=["overview"])
+@router.get("/dashboard", tags=["overview"], summary="Counts, totals, weekly commitments and open work")
 def dashboard(db: Db, _: Staff) -> dict:
     return readmodels.dashboard(db)
 
 
-@router.get("/alerts", tags=["overview"])
+@router.get("/alerts", tags=["overview"], summary="Recent alerts")
 def alerts(db: Db, _: Staff) -> list[dict]:
     return readmodels.alerts(db)
 
@@ -90,7 +90,7 @@ def alerts(db: Db, _: Staff) -> list[dict]:
 # Investors
 
 
-@router.get("/investors", tags=["investors"])
+@router.get("/investors", tags=["investors"], summary="Investors, with personal data masked")
 def investors(db: Db, principal: Anyone) -> list[dict]:
     if not principal.has(*OPERATIONS, R.COMPLIANCE, R.AUDITOR, R.INVESTOR):
         principal.require(R.COMPLIANCE)
@@ -103,7 +103,7 @@ def investors(db: Db, principal: Anyone) -> list[dict]:
     ]
 
 
-@router.post("/investors", tags=["investors"], status_code=201)
+@router.post("/investors", tags=["investors"], status_code=201, summary="Create a synthetic investor and account")
 def create_investor(
     body: investor.NewInvestor, db: Db, key: Key, principal: Annotated[Principal, Depends(allow(R.OPS_ANALYST))]
 ) -> dict:
@@ -120,7 +120,11 @@ class Kyc(BaseModel):
     status: Literal["VERIFIED", "REVIEW"]
 
 
-@router.post("/investors/{investor_id}/simulated-kyc", tags=["investors"])
+@router.post(
+    "/investors/{investor_id}/simulated-kyc",
+    tags=["investors"],
+    summary="Record the result of a simulated identity check",
+)
 def simulated_kyc(
     investor_id: uuid.UUID, body: Kyc, db: Db, principal: Annotated[Principal, Depends(allow(R.COMPLIANCE))]
 ) -> dict:
@@ -132,7 +136,7 @@ class Deposit(BaseModel):
     amount: Decimal = Field(gt=0, le=50_000_000, decimal_places=2)
 
 
-@router.post("/simulated-deposits", tags=["investors"], status_code=202)
+@router.post("/simulated-deposits", tags=["investors"], status_code=202, summary="Add simulated cash to an account")
 def simulated_deposit(
     body: Deposit, db: Db, key: Key, principal: Annotated[Principal, Depends(allow(R.OPS_ANALYST))]
 ) -> dict:
@@ -162,12 +166,12 @@ def simulated_deposit(
 # Products
 
 
-@router.get("/funds", tags=["products"])
+@router.get("/funds", tags=["products"], summary="Funds and their latest NAV")
 def funds(db: Db, _: Anyone) -> list[product.FundView]:
     return product.list_all(db)
 
 
-@router.get("/funds/{code}", tags=["products"])
+@router.get("/funds/{code}", tags=["products"], summary="One fund with its NAV history")
 def fund(code: str, db: Db, _: Anyone) -> product.FundView:
     return product.get(db, code)
 
@@ -177,7 +181,7 @@ class Nav(BaseModel):
     valuation_date: date
 
 
-@router.post("/funds/{code}/nav", tags=["products"], status_code=201)
+@router.post("/funds/{code}/nav", tags=["products"], status_code=201, summary="Publish a NAV")
 def publish_nav(
     code: str, body: Nav, db: Db, principal: Annotated[Principal, Depends(allow(R.CONTROLLER))]
 ) -> product.FundView:
@@ -189,7 +193,7 @@ def publish_nav(
 # Transactions
 
 
-@router.get("/transactions", tags=["transactions"])
+@router.get("/transactions", tags=["transactions"], summary="Search subscriptions")
 def transactions(
     db: Db,
     principal: Anyone,
@@ -214,7 +218,7 @@ def transactions(
     return {"items": readmodels.decorate(db, rows), "total": total}
 
 
-@router.post("/transactions", tags=["transactions"], status_code=201)
+@router.post("/transactions", tags=["transactions"], status_code=201, summary="Create a draft subscription")
 def create_transaction(body: transaction.NewSubscription, db: Db, principal: Anyone, key: Key) -> dict:
     return once(
         db,
@@ -225,7 +229,11 @@ def create_transaction(body: transaction.NewSubscription, db: Db, principal: Any
     )
 
 
-@router.get("/transactions/{transaction_id}", tags=["transactions"])
+@router.get(
+    "/transactions/{transaction_id}",
+    tags=["transactions"],
+    summary="Everything about one subscription, and what the caller may do next",
+)
 def transaction_detail(transaction_id: uuid.UUID, db: Db, principal: Anyone) -> dict:
     found = readmodels.transaction_detail(db, principal, transaction_id)
     if found is None:
@@ -233,7 +241,9 @@ def transaction_detail(transaction_id: uuid.UUID, db: Db, principal: Anyone) -> 
     return found
 
 
-@router.get("/transactions/{transaction_id}/audit", tags=["transactions"])
+@router.get(
+    "/transactions/{transaction_id}/audit", tags=["transactions"], summary="Audit records, with the hash chain checked"
+)
 def transaction_audit(
     transaction_id: uuid.UUID,
     db: Db,
@@ -243,12 +253,18 @@ def transaction_audit(
     return readmodels.audit_trail(db, transaction_id)
 
 
-@router.post("/transactions/{transaction_id}/sign", tags=["transactions"])
+@router.post(
+    "/transactions/{transaction_id}/sign",
+    tags=["transactions"],
+    summary="Record that the synthetic agreement was signed",
+)
 def sign(transaction_id: uuid.UUID, db: Db, principal: Anyone) -> dict:
     return transaction.sign_agreement(db, transaction_id, principal)
 
 
-@router.post("/transactions/{transaction_id}/submit", tags=["transactions"], status_code=202)
+@router.post(
+    "/transactions/{transaction_id}/submit", tags=["transactions"], status_code=202, summary="Submit for checks"
+)
 def submit(transaction_id: uuid.UUID, db: Db, principal: Anyone, key: Key) -> dict:
     return once(
         db,
@@ -259,18 +275,33 @@ def submit(transaction_id: uuid.UUID, db: Db, principal: Anyone, key: Key) -> di
     )
 
 
-@router.post("/transactions/{transaction_id}/cancel", tags=["transactions"], status_code=202)
+@router.post(
+    "/transactions/{transaction_id}/cancel",
+    tags=["transactions"],
+    status_code=202,
+    summary="Ask to cancel before settlement",
+)
 def cancel(transaction_id: uuid.UUID, body: Reason, db: Db, principal: Anyone) -> dict:
     return transaction.cancel(db, transaction_id, principal, body.reason)
 
 
-@router.post("/transactions/{transaction_id}/decision", tags=["transactions"], status_code=202)
+@router.post(
+    "/transactions/{transaction_id}/decision",
+    tags=["transactions"],
+    status_code=202,
+    summary="Approve or reject. Needs a one-time code",
+)
 def decide(transaction_id: uuid.UUID, body: Decision, db: Db, principal: Staff) -> dict | None:
     approval.decide(db, principal, transaction_id, body.approve, body.reason)
     return approval.get(db, transaction_id)
 
 
-@router.post("/transactions/{transaction_id}/instruct", tags=["transactions"], status_code=202)
+@router.post(
+    "/transactions/{transaction_id}/instruct",
+    tags=["transactions"],
+    status_code=202,
+    summary="Release the settlement instruction. Needs a one-time code",
+)
 def instruct(transaction_id: uuid.UUID, db: Db, principal: Staff, key: Key) -> dict:
     principal.require_recent_code()
     return once(
@@ -282,13 +313,23 @@ def instruct(transaction_id: uuid.UUID, db: Db, principal: Staff, key: Key) -> d
     )
 
 
-@router.post("/transactions/{transaction_id}/accept-partial", tags=["transactions"], status_code=202)
+@router.post(
+    "/transactions/{transaction_id}/accept-partial",
+    tags=["transactions"],
+    status_code=202,
+    summary="Propose or confirm a partial settlement",
+)
 def accept_partial(transaction_id: uuid.UUID, db: Db, principal: Staff) -> dict:
     principal.require_recent_code()
     return transaction.accept_partial(db, transaction_id, principal)
 
 
-@router.post("/transactions/{transaction_id}/{action}", tags=["transactions"], status_code=202)
+@router.post(
+    "/transactions/{transaction_id}/{action}",
+    tags=["transactions"],
+    status_code=202,
+    summary="Re-evaluate, close, retry or abandon",
+)
 def repair(
     transaction_id: uuid.UUID,
     action: Literal["retry", "re-evaluate", "close", "abandon"],
@@ -312,7 +353,7 @@ class NewDelegation(BaseModel):
     ends: date
 
 
-@router.post("/delegations", tags=["transactions"], status_code=201)
+@router.post("/delegations", tags=["transactions"], status_code=201, summary="Delegate approvals for a period")
 def delegate(body: NewDelegation, db: Db, principal: Staff) -> dict:
     principal.require_recent_code()
     row = approval.delegate(db, principal, **body.model_dump())
@@ -322,7 +363,7 @@ def delegate(body: NewDelegation, db: Db, principal: Staff) -> dict:
 # Ledger
 
 
-@router.get("/ledger/journals", tags=["ledger"])
+@router.get("/ledger/journals", tags=["ledger"], summary="Posted journals")
 def journals(
     db: Db,
     _: FinanceView,
@@ -337,12 +378,12 @@ def journals(
     return ledger.journals(db, reference=reference, account=account, purpose=purpose, limit=limit, offset=offset)
 
 
-@router.get("/ledger/trial-balance", tags=["ledger"])
+@router.get("/ledger/trial-balance", tags=["ledger"], summary="Trial balance, and whether it is even")
 def trial_balance(db: Db, _: FinanceView) -> dict:
     return {**ledger.trial_balance(db), "matches_journals": ledger.stored_balances_match_journals(db)}
 
 
-@router.get("/ledger/adjustments", tags=["ledger"])
+@router.get("/ledger/adjustments", tags=["ledger"], summary="Adjustment requests")
 def adjustments(db: Db, _: FinanceView) -> list[dict]:
     return ledger.adjustments(db)
 
@@ -353,7 +394,7 @@ class NewAdjustment(BaseModel):
     lines: list[Line] | None = Field(default=None, max_length=20)
 
 
-@router.post("/ledger/adjustments", tags=["ledger"], status_code=201)
+@router.post("/ledger/adjustments", tags=["ledger"], status_code=201, summary="Request a reversal or an adjustment")
 def request_adjustment(body: NewAdjustment, db: Db, principal: Staff) -> dict:
     if bool(body.journal_id) == bool(body.lines):
         raise DomainError("Send either a journal to reverse or adjustment lines")
@@ -361,7 +402,11 @@ def request_adjustment(body: NewAdjustment, db: Db, principal: Staff) -> dict:
     return {"id": row.id, "status": row.status}
 
 
-@router.post("/ledger/adjustments/{request_id}/decision", tags=["ledger"])
+@router.post(
+    "/ledger/adjustments/{request_id}/decision",
+    tags=["ledger"],
+    summary="Approve or refuse an adjustment. Needs a one-time code",
+)
 def decide_adjustment(request_id: uuid.UUID, body: Decision, db: Db, principal: Staff) -> dict:
     row = ledger.decide_adjustment(db, principal, request_id, body.approve)
     return {"id": row.id, "status": row.status}
@@ -370,7 +415,7 @@ def decide_adjustment(request_id: uuid.UUID, body: Decision, db: Db, principal: 
 # Positions
 
 
-@router.get("/positions", tags=["positions"])
+@router.get("/positions", tags=["positions"], summary="Positions: committed, called, funded and current value")
 def positions(db: Db, principal: Anyone) -> list[dict]:
     if not principal.is_investor:
         principal.require(*OPERATIONS, R.CONTROLLER, R.SETTLEMENT, R.AUDITOR)
@@ -384,7 +429,12 @@ class NewActivity(BaseModel):
     amount: Decimal = Field(gt=0, decimal_places=2, max_digits=16)
 
 
-@router.post("/positions/{position_id}/activity", tags=["positions"], status_code=202)
+@router.post(
+    "/positions/{position_id}/activity",
+    tags=["positions"],
+    status_code=202,
+    summary="Record a capital call or a distribution",
+)
 def position_activity(position_id: uuid.UUID, body: NewActivity, db: Db, principal: Staff, key: Key) -> dict:
     return once(
         db,
@@ -400,7 +450,7 @@ def position_activity(position_id: uuid.UUID, body: NewActivity, db: Db, princip
 ReconView = Annotated[Principal, Depends(allow(*OPERATIONS, R.CONTROLLER, R.AUDITOR, R.SETTLEMENT))]
 
 
-@router.get("/reconciliation", tags=["reconciliation"])
+@router.get("/reconciliation", tags=["reconciliation"], summary="Matches, breaks, runs and files")
 def reconciliation_summary(db: Db, _: ReconView) -> dict:
     return {
         **reconciliation.summary(db),
@@ -411,7 +461,7 @@ def reconciliation_summary(db: Db, _: ReconView) -> dict:
     }
 
 
-@router.post("/reconciliation/runs", tags=["reconciliation"], status_code=201)
+@router.post("/reconciliation/runs", tags=["reconciliation"], status_code=201, summary="Run matching now")
 def run_reconciliation(principal: ReconView) -> dict:
     principal.require(*OPERATIONS, R.CONTROLLER)
     from aitp.worker import pull_statement
@@ -427,12 +477,18 @@ class Proposal(BaseModel):
     assistant_run_id: uuid.UUID | None = None
 
 
-@router.post("/reconciliation/breaks/{break_id}/proposal", tags=["reconciliation"])
+@router.post(
+    "/reconciliation/breaks/{break_id}/proposal", tags=["reconciliation"], summary="Propose how to resolve a break"
+)
 def propose(break_id: uuid.UUID, body: Proposal, db: Db, principal: ReconView) -> dict:
     return reconciliation.propose(db, principal, break_id, body.action, body.note, body.assistant_run_id)
 
 
-@router.post("/reconciliation/breaks/{break_id}/decision", tags=["reconciliation"])
+@router.post(
+    "/reconciliation/breaks/{break_id}/decision",
+    tags=["reconciliation"],
+    summary="Approve or refuse the proposal. Needs a one-time code",
+)
 def decide_break(break_id: uuid.UUID, body: Decision, db: Db, principal: ReconView) -> dict:
     return reconciliation.decide(db, principal, break_id, body.approve)
 
@@ -440,12 +496,12 @@ def decide_break(break_id: uuid.UUID, body: Decision, db: Db, principal: ReconVi
 # Documents
 
 
-@router.get("/documents", tags=["documents"])
+@router.get("/documents", tags=["documents"], summary="Documents the caller may see")
 def documents(db: Db, principal: Anyone, transaction_id: uuid.UUID | None = None) -> list[dict]:
     return document.list_for(db, principal, transaction_id=transaction_id)
 
 
-@router.post("/documents", tags=["documents"], status_code=201)
+@router.post("/documents", tags=["documents"], status_code=201, summary="Upload a synthetic document")
 def upload(
     db: Db,
     principal: Anyone,
@@ -480,7 +536,7 @@ def upload(
     return saved
 
 
-@router.get("/documents/{document_id}/content", tags=["documents"])
+@router.get("/documents/{document_id}/content", tags=["documents"], summary="Download a document version")
 def download(document_id: uuid.UUID, db: Db, principal: Anyone) -> Response:
     content, media_type, name = document.download(db, principal, document_id)
     safe = "".join(c if c.isalnum() or c in "._-" else "_" for c in name)
@@ -494,12 +550,12 @@ def download(document_id: uuid.UUID, db: Db, principal: Anyone) -> Response:
 # Assistant
 
 
-@router.post("/assistant/questions", tags=["assistant"])
+@router.post("/assistant/questions", tags=["assistant"], summary="Ask the assistant")
 def ask(body: Question, principal: Staff) -> dict:
     return assistant.ask(principal, body)
 
 
-@router.get("/assistant/questions", tags=["assistant"])
+@router.get("/assistant/questions", tags=["assistant"], summary="The caller's earlier questions")
 def conversations(db: Db, principal: Staff) -> list[dict]:
     return assistant.recent(db, principal)
 
@@ -509,7 +565,7 @@ class Review(BaseModel):
     note: str | None = Field(default=None, max_length=500)
 
 
-@router.post("/assistant/questions/{run_id}/review", tags=["assistant"])
+@router.post("/assistant/questions/{run_id}/review", tags=["assistant"], summary="Accept or reject the advice")
 def review(run_id: uuid.UUID, body: Review, principal: Staff) -> dict:
     return assistant.review(principal, run_id, body.accept, body.note)
 
@@ -519,13 +575,13 @@ def review(run_id: uuid.UUID, body: Review, principal: Staff) -> dict:
 Partner = Annotated[Principal, Depends(allow(R.PARTNER))]
 
 
-@router.post("/partner/settlement-replies", tags=["partners"], status_code=202)
+@router.post("/partner/settlement-replies", tags=["partners"], status_code=202, summary="Receive a sponsor's answer")
 def settlement_reply(body: settlement.SponsorReply, _: Partner) -> dict:
     with session_scope() as session:
         return settlement.record_reply(session, body, "API")
 
 
-@router.post("/partner/files", tags=["partners"], status_code=201)
+@router.post("/partner/files", tags=["partners"], status_code=201, summary="Receive a batch file with its manifest")
 def partner_file(
     _: Partner,
     file: Annotated[UploadFile, File()],
@@ -546,19 +602,29 @@ def partner_file(
 Operate = Annotated[Principal, Depends(allow(R.OPS_MANAGER))]
 
 
-@router.get("/operations", tags=["operations"])
+@router.get("/operations", tags=["operations"], summary="Queues, consumers and failed messages")
 def operations(db: Db, _: Annotated[Principal, Depends(allow(*STAFF, R.ADMIN))]) -> dict:
     return readmodels.operations(db)
 
 
-@router.post("/operations/dead-letters/{letter_id}/replay", tags=["operations"], status_code=202)
+@router.post(
+    "/operations/dead-letters/{letter_id}/replay",
+    tags=["operations"],
+    status_code=202,
+    summary="Replay a failed message",
+)
 def replay_dead_letter(letter_id: uuid.UUID, db: Db, principal: Operate) -> dict:
     row = messaging.replay_dead_letter(db, letter_id, principal.subject)
     audit.record(db, f"event:{row.event_id}", principal.subject, principal.role, "dead_letter.replayed")
     return {"status": "QUEUED"}
 
 
-@router.post("/operations/events/{event_id}/redeliver", tags=["operations"], status_code=202)
+@router.post(
+    "/operations/events/{event_id}/redeliver",
+    tags=["operations"],
+    status_code=202,
+    summary="Deliver an old message again, to show that repeats are ignored",
+)
 def redeliver(event_id: uuid.UUID, db: Db, principal: Operate) -> dict:
     """Send a published message again under the same ID, to show that repeats are ignored."""
     messaging.requeue(db, event_id)
@@ -566,12 +632,12 @@ def redeliver(event_id: uuid.UUID, db: Db, principal: Operate) -> dict:
     return {"status": "QUEUED"}
 
 
-@router.get("/controls/report", tags=["operations"])
+@router.get("/controls/report", tags=["operations"], summary="Synthetic control report over all transactions")
 def control_report(db: Db, _: Annotated[Principal, Depends(allow(R.AUDITOR, R.COMPLIANCE, R.CONTROLLER))]) -> dict:
     return readmodels.regulatory_report(db)
 
 
-@router.get("/architecture", tags=["operations"])
+@router.get("/architecture", tags=["operations"], summary="Live facts for the architecture screen")
 def architecture(_: Anyone) -> dict:
     """Facts for the architecture screen, read from the running code rather than written by hand."""
     from aitp.workflow import CONSUMERS
