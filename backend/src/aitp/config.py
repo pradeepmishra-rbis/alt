@@ -57,6 +57,11 @@ class Settings(BaseSettings):
 
     # Empty means the offline deterministic model. Example: "anthropic:claude-sonnet-5-6".
     llm_model: str = ""
+    llm_effort: str = "medium"
+    llm_price: str = ""  # dollars per million tokens: input,cache write,cache read,output
+    llm_run_limit_usd: Decimal = Decimal("0.50")  # one investigation
+    llm_run_limit_seconds: int = 90  # no new model call after this
+    llm_daily_limit_usd: Decimal = Decimal("5")  # everyone together, by UTC day
 
     otel_endpoint: str = ""
     log_level: str = "INFO"

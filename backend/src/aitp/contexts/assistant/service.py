@@ -3,12 +3,13 @@
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
+from decimal import Decimal
 
 from langgraph.checkpoint.postgres import PostgresSaver
 from langgraph.types import Command
 from psycopg import Connection
 from psycopg.rows import dict_row
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from aitp.config import get_settings
@@ -48,10 +49,17 @@ def set_up_checkpoints() -> None:
         )
 
 
+def spent_today() -> Decimal:
+    start = clock.now().replace(hour=0, minute=0, second=0, microsecond=0)
+    with session_scope() as session:
+        spent = session.scalar(select(func.sum(AssistantRun.cost_usd)).where(AssistantRun.created_at >= start))
+    return spent or Decimal(0)
+
+
 def ask(principal: Principal, question: Question, tools: ToolClient | None = None) -> dict:
     principal.require(*STAFF)
     tools = tools or McpTools(principal)
-    run_id, model = uuid.uuid4(), get_model()
+    run_id, model = uuid.uuid4(), get_model(spent_today())
     with checkpoints() as saver:
         graph = build(tools, model, saver)
         state = graph.invoke(
@@ -69,6 +77,8 @@ def ask(principal: Principal, question: Question, tools: ToolClient | None = Non
                 status="AWAITING_REVIEW" if waiting else "ANSWERED",
                 result=state["result"],
                 tool_calls=tools.log,
+                model_calls=model.calls,
+                cost_usd=model.cost,
                 created_at=clock.now(),
             )
         )
@@ -82,6 +92,8 @@ def ask(principal: Principal, question: Question, tools: ToolClient | None = Non
             agents=state["result"]["agents"],
             tools=[t["tool"] for t in tools.log],
             removed=state["result"]["removed_as_unsupported"],
+            model=state["written_by"],
+            cost_usd=str(model.cost),
         )
         session.flush()
         return view(session, run_id, principal)
@@ -121,7 +133,19 @@ def _own(session: Session, run_id: uuid.UUID, principal: Principal, lock: bool =
 
 def view(session: Session, run_id: uuid.UUID, principal: Principal) -> dict:
     row = _own(session, run_id, principal)
-    fields = ("id", "question", "status", "model", "result", "tool_calls", "created_at", "reviewed_at", "review_note")
+    fields = (
+        "id",
+        "question",
+        "status",
+        "model",
+        "result",
+        "tool_calls",
+        "model_calls",
+        "cost_usd",
+        "created_at",
+        "reviewed_at",
+        "review_note",
+    )
     return {f: getattr(row, f) for f in fields}
 
 

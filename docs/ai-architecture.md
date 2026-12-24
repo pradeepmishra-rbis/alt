@@ -85,6 +85,20 @@ ANTHROPIC_API_KEY=...
 
 Claude Sonnet 5.6 is the suggested model. The job is small, one call per question to put verified findings into at most 120 words, so a mid-priced model fits. Any provider supported by LangChain's `init_chat_model` works once its package is added. The Anthropic package is included.
 
-If the call fails, times out, is refused or is cut off, the offline text is used, and the record names the model that really wrote the answer.
+If a call fails, times out, is refused or is cut off, the offline text is used, and the record names the model that really wrote the answer.
 
-A request for this model was checked against a local stand-in. The path has not been tested against a live provider, because no key was available.
+### Cost and limits
+
+The gateway records the tokens, time and estimated cost of every call with the question. It refuses a call before making it when a limit could be passed.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `AITP_LLM_RUN_LIMIT_USD` | 0.50 | Most that one question may cost. The longest possible reply is counted before each call |
+| `AITP_LLM_RUN_LIMIT_SECONDS` | 90 | No new call starts after this. One under way may finish, up to 45 seconds later, or twice that if it is retried |
+| `AITP_LLM_DAILY_LIMIT_USD` | 5 | Most for everyone together in a UTC day. Then the assistant answers without a model |
+| `AITP_LLM_EFFORT` | medium | How much a Claude model thinks. Other providers ignore it |
+| `AITP_LLM_PRICE` | empty | Dollars for a million tokens, as `input,cache write,cache read,output`. Needed for a model whose price is not in the gateway. Without it the dearest listed price is assumed |
+
+The cost is an estimate from published prices. A call that times out may still be billed and is not counted, and questions asked at the same moment can together pass the daily limit slightly. Set a spending limit with the provider as well.
+
+The requests were checked against a local server that answers like the Claude API. The path has not been tested against a live provider.
