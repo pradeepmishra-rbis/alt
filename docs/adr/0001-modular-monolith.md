@@ -4,7 +4,7 @@
 
 ## Context
 
-The domain has twelve contexts, one team and no measured load. The brief asks for clear boundaries and warns against microservices for appearance.
+The domain has twelve contexts, one team and no measured load. Clear boundaries matter from the start. Separate services would add cost with no current gain.
 
 ## Decision
 

@@ -1,6 +1,6 @@
 # Fifteen-minute demonstration
 
-For a Director of Architecture interview. The thread to hold: **controls that hold even when code, people, partners or AI get it wrong.**
+For architecture, operations, risk and engineering audiences. No specialist knowledge of private funds is needed. The thread to hold: **controls that hold even when code, people, partners or AI get it wrong.**
 
 ## Before you start
 
