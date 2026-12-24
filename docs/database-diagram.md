@@ -90,6 +90,8 @@ erDiagram
         string model
         jsonb result
         jsonb tool_calls
+        jsonb model_calls
+        numeric cost_usd
         datetime created_at
         datetime reviewed_at
         string review_note

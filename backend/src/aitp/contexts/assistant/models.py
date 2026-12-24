@@ -1,8 +1,9 @@
 import uuid
 from datetime import datetime
+from decimal import Decimal
 
 from pgvector.sqlalchemy import Vector
-from sqlalchemy import String, UniqueConstraint
+from sqlalchemy import Numeric, String, UniqueConstraint
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -55,6 +56,8 @@ class AssistantRun(Base):
     model: Mapped[str] = mapped_column(String(60))
     result: Mapped[dict] = mapped_column(JSONB)
     tool_calls: Mapped[list] = mapped_column(JSONB)
+    model_calls: Mapped[list] = mapped_column(JSONB, server_default="[]")  # kind, tokens, cost and time of each
+    cost_usd: Mapped[Decimal] = mapped_column(Numeric(12, 6), server_default="0")
     created_at: Mapped[datetime]
     reviewed_at: Mapped[datetime | None]
     review_note: Mapped[str | None]

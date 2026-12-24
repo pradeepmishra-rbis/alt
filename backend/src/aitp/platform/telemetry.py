@@ -32,6 +32,8 @@ OPEN_BREAKS = Gauge("aitp_reconciliation_breaks_open", "Reconciliation breaks no
 RECONCILED_AT = Gauge("aitp_reconciliation_last_success_timestamp_seconds", "When matching last finished")
 HTTP_SECONDS = Histogram("aitp_http_seconds", "Request time", ["method", "route", "status"])
 AI_TOOLS = Counter("aitp_ai_tool_calls_total", "Assistant tool calls", ["tool", "outcome"])
+AI_MODEL_CALLS = Counter("aitp_ai_model_calls_total", "Language model calls", ["kind", "outcome"])
+AI_COST = Counter("aitp_ai_cost_usd_total", "Estimated cost of language model calls")
 
 
 class JsonFormatter(logging.Formatter):
