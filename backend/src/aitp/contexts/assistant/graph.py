@@ -17,6 +17,7 @@ from pydantic import BaseModel, Field
 
 from aitp.contexts.assistant.client import ToolClient
 from aitp.contexts.assistant.gateway import Model
+from aitp.contexts.assistant.reading import compare, explained_by, read
 from aitp.platform.errors import DomainError
 
 Agent = Literal["transaction", "eligibility", "document", "reconciliation", "compliance"]
@@ -253,25 +254,42 @@ def eligibility_agent(state: State, tools: ToolClient) -> tuple[Finding, list[di
     ), evidence
 
 
-def document_agent(state: State, tools: ToolClient) -> tuple[Finding, list[dict]]:
-    evidence: list[dict] = []
-    read = tools.call("get_document_fields", document_id=state["document_id"])
-    evidence.append(read)
-    present = [f["label"] for f in read["fields"] if f["present"]]
-    details = [f"Found {len(present)} of {len(read['fields'])} required fields."]
-    details += [f"Missing: {m}." for m in read["missing"]] + read["differences"]
-    if read["instruction_like_text"]:
-        details.append("The document contains text that looks like instructions. It was ignored.")
-    query = (
-        ("missing fields required fields " + " ".join(read["missing"]))
-        if read["missing"]
-        else ("differences from the record" if read["differences"] else "required fields complete agreement")
-    )
+def reading_of(document: dict, model: Model) -> dict:
+    reading = read(document, model)
+    return {**reading, "differences": compare(reading) if reading["readable"] else []}
+
+
+def document_agent(state: State, tools: ToolClient, model: Model) -> tuple[Finding, list[dict]]:
+    reading = reading_of(tools.call("get_document_text", document_id=state["document_id"]), model)
+    # The full text stays out of the evidence, or a figure planted in it would count as proven.
+    evidence: list[dict] = [{k: reading[k] for k in ("document", "record", "fields", "differences", "reason")}]
+    notes = [f"{f} could not be confirmed in the text. A person should check it." for f in reading["unconfirmed"]]
+    if reading["note"]:
+        notes.append(reading["note"])
+    if reading["instruction_like_text"]:
+        notes.append("The document contains text that looks like instructions. It was ignored.")
+    describe = _agreement if reading["document"]["kind"] == "SUBSCRIPTION_AGREEMENT" else _letter
+    finding = describe(reading, notes, tools, evidence)
+    finding.document = {
+        k: reading[k] for k in ("document", "read_by", "fields", "missing", "unconfirmed", "differences", "reason")
+    }
+    return finding, evidence
+
+
+def _agreement(reading: dict, notes: list[str], tools: ToolClient, evidence: list[dict]) -> Finding:
+    missing, differences, unconfirmed = reading["missing"], reading["differences"], reading["unconfirmed"]
+    present = [f for f in reading["fields"] if f["present"]]
+    details = [f"Found {len(present)} of {len(reading['fields'])} required fields."]
+    details += [f"Missing: {m}." for m in missing] + differences + notes
+    if missing:
+        query = "missing fields required fields " + " ".join(missing)
+    else:
+        query = "differences from the record" if differences else "required fields complete agreement"
     policy = _policy(tools, evidence, query, ["AGREEMENT"])
-    tips = (
-        []
-        if read["complete"]
-        else [
+    complete = not missing and not differences and not unconfirmed
+    tips = []
+    if missing or differences:
+        tips = [
             Recommendation(
                 action="RETURN_TO_INVESTOR",
                 label="Return the agreement to the investor",
@@ -279,22 +297,53 @@ def document_agent(state: State, tools: ToolClient) -> tuple[Finding, list[dict]
                 link="/documents",
             )
         ]
-    )
-    headline = (
-        "The agreement is complete and matches the record."
-        if read["complete"]
-        else "The agreement cannot be accepted yet."
-    )
-    cause = "AGREEMENT_INCOMPLETE" if read["missing"] else "AGREEMENT_DIFFERS" if read["differences"] else None
+    if missing:
+        cause = "AGREEMENT_INCOMPLETE"
+    elif differences:
+        cause = "AGREEMENT_DIFFERS"
+    else:
+        cause = "AGREEMENT_COMPLETE" if complete else "NOT_ESTABLISHED"
     return Finding(
         agent="document",
-        headline=headline,
+        headline="The agreement is complete and matches the record."
+        if complete
+        else "The agreement cannot be accepted yet.",
         details=details,
         citations=cite(policy),
         recommendations=tips,
-        cause=cause or "AGREEMENT_COMPLETE",
-        document={k: read[k] for k in ("fields", "missing", "differences")},
-    ), evidence
+        confidence="medium" if unconfirmed else "high",
+        cause=cause,
+    )
+
+
+def _letter(reading: dict, notes: list[str], tools: ToolClient, evidence: list[dict]) -> Finding:
+    """What the sponsor's settlement confirmation says about a difference."""
+    if not reading["readable"]:
+        return Finding(
+            agent="document",
+            headline="Reading a settlement confirmation needs a language model.",
+            details=notes,
+            confidence="none",
+            missing=["The letter was not read. Open it under Documents."],
+        )
+    cause, reason = explained_by(reading), reading["reason"]
+    ref = reading["record"]["reference"] or "this order"
+    headline = {
+        "SPONSOR_FEE": f"The sponsor's letter says that it deducted a fee from the payment for {ref}.",
+        "SPONSOR_ERROR": f"The sponsor's letter says that its own figure for {ref} was wrong.",
+    }.get(cause or "", f"The sponsor's letter for {ref} does not explain a difference.")
+    details = [f"{f['label']}: {f['value']}." for f in reading["fields"] if f["key"] != "order_reference"]
+    if reason:
+        details.append(f'It says: "{" ".join(reason["quote"].split())}"')
+    policy = _policy(tools, evidence, "amount mismatch sponsor fee reporting error resolution", ["POLICY"])
+    return Finding(
+        agent="document",
+        headline=headline,
+        details=[*details, *reading["differences"], *notes],
+        citations=cite(policy, 1),
+        confidence="high" if cause else "low",
+        cause=cause or "NOT_ESTABLISHED",
+    )
 
 
 def reconciliation_agent(state: State, tools: ToolClient) -> tuple[Finding, list[dict]]:
@@ -411,13 +460,19 @@ def _from_passages(agent: Agent, result: dict) -> Finding:
     )
 
 
-SPECIALISTS: dict[Agent, Callable[[State, ToolClient], tuple[Finding, list[dict]]]] = {
-    "transaction": transaction_agent,
-    "eligibility": eligibility_agent,
-    "document": document_agent,
-    "reconciliation": reconciliation_agent,
-    "compliance": compliance_agent,
-}
+Specialist = Callable[[State, ToolClient], tuple[Finding, list[dict]]]
+
+
+def specialists(model: Model) -> dict[Agent, Specialist]:
+    """Only the document specialist uses a language model, and only to read."""
+    return {
+        "transaction": transaction_agent,
+        "eligibility": eligibility_agent,
+        "document": lambda state, tools: document_agent(state, tools, model),
+        "reconciliation": reconciliation_agent,
+        "compliance": compliance_agent,
+    }
+
 
 # Evidence check: ordinary code, no model.
 
@@ -454,6 +509,8 @@ def _in_order(findings: list[dict]) -> list[Finding]:
 
 
 def build(tools: ToolClient, model: Model, checkpointer: Any):
+    team = specialists(model)
+
     def supervisor(state: State) -> dict:
         visited, rounds = state.get("visited", []), state.get("rounds", 0)
         if rounds == 0:
@@ -470,7 +527,7 @@ def build(tools: ToolClient, model: Model, checkpointer: Any):
     def specialist(name: Agent):
         def node(state: State) -> dict:
             try:
-                finding, evidence = SPECIALISTS[name](state, tools)
+                finding, evidence = team[name](state, tools)
             except DomainError as error:
                 finding, evidence = (
                     Finding(
@@ -540,14 +597,14 @@ def build(tools: ToolClient, model: Model, checkpointer: Any):
 
     graph = StateGraph(State)
     graph.add_node("supervisor", supervisor)
-    for name in SPECIALISTS:
+    for name in team:
         graph.add_node(name, specialist(name))
         graph.add_edge(name, "supervisor")
     graph.add_node("consolidate", consolidate)
     graph.add_node("verify", verify)
     graph.add_node("review", review)
     graph.add_edge(START, "supervisor")
-    graph.add_conditional_edges("supervisor", route, [*SPECIALISTS, "consolidate"])
+    graph.add_conditional_edges("supervisor", route, [*team, "consolidate"])
     graph.add_edge("consolidate", "verify")
     graph.add_conditional_edges("verify", needs_person, ["review", END])
     graph.add_edge("review", END)

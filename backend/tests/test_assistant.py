@@ -137,7 +137,7 @@ def test_every_tool_is_read_only(flow):
 def test_no_tool_can_act():
     verbs = ("post", "approve", "release", "instruct", "settle", "decide", "cancel", "retry", "create", "update")
     assert not [n for n in TOOLS if n.split("_")[0] in verbs]
-    assert len(TOOLS) == 14
+    assert len(TOOLS) == 16
 
 
 def test_tools_check_the_callers_role(flow):

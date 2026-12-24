@@ -343,4 +343,4 @@ def test_capital_call_through_the_api(api, flow):
 
 def test_architecture_facts_come_from_code(api):
     facts = api("marcus", "GET", "/architecture").json()
-    assert len(facts["transitions"]) == 32 and len(facts["tools"]) == 14 and len(facts["rules"]) == 10
+    assert len(facts["transitions"]) == 32 and len(facts["tools"]) == 16 and len(facts["rules"]) == 10

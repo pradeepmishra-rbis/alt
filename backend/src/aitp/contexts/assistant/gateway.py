@@ -101,10 +101,13 @@ class Draft:
 
 class Model(Protocol):
     name: str
+    offline: bool
     calls: list[dict]
 
     @property
     def cost(self) -> Decimal: ...
+
+    def read[T: BaseModel](self, system: str, text: str, shape: type[T]) -> T: ...
 
     def write(self, system: str, facts: str, fallback: str) -> Draft: ...
 
@@ -113,10 +116,14 @@ class OfflineModel:
     """No language model. It returns the text the agents assembled from evidence."""
 
     name = OFFLINE
+    offline = True
     cost = Decimal(0)
 
     def __init__(self) -> None:
         self.calls: list[dict] = []
+
+    def read[T: BaseModel](self, system: str, text: str, shape: type[T]) -> T:
+        raise ModelUnavailable("No language model is configured.")
 
     def write(self, system: str, facts: str, fallback: str) -> Draft:
         return Draft(fallback, OFFLINE)
@@ -124,6 +131,8 @@ class OfflineModel:
 
 class HostedModel:
     """Any provider LangChain can load, chosen by configuration."""
+
+    offline = False
 
     def __init__(self, name: str, client: Any = None):
         settings = get_settings()
