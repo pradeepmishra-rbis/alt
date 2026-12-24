@@ -49,6 +49,12 @@ flowchart TB
 
 The specialists are the same in both routes. They are deterministic code, except that the document specialist uses a model to read. Recommendations come only from the specialists, so the lead cannot invent an action.
 
+## Watching an investigation
+
+A question is answered in the background, and the screen follows it: the causes under consideration, the specialist at work and each piece of evidence as it arrives. The steps are stored with the question, so a reload loses nothing. The list of causes passes the evidence check before it is shown: a cause that no record proves yet stays "still open", whatever the model says.
+
+One person can have three questions running. If the server stops, the question is shown as failed after five minutes and nothing has changed.
+
 ## Limits on the lead
 
 | Limit | How code enforces it |
@@ -137,6 +143,6 @@ The gateway records the tokens, time and estimated cost of every call with the q
 | `AITP_LLM_EFFORT` | medium | How much a Claude model thinks. Other providers ignore it |
 | `AITP_LLM_PRICE` | empty | Dollars for a million tokens, as `input,cache write,cache read,output`. Needed for a model whose price is not in the gateway. Without it the dearest listed price is assumed |
 
-The cost is an estimate from published prices. A call that times out may still be billed and is not counted, and questions asked at the same moment can together pass the daily limit slightly. Set a spending limit with the provider as well.
+The cost is an estimate from published prices. A call that times out may still be billed and is not counted, and two questions that start at the same instant could together pass the daily limit. A running question counts with the most that it may cost. Set a spending limit with the provider as well.
 
 The requests were checked against a local server that answers like the Claude API. The path has not been tested against a live provider.

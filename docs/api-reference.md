@@ -100,6 +100,7 @@ Calls need `Authorization: Bearer <token>`. Errors share one shape: `{"code", "m
 |---|---|---|---|
 | `GET` | `/api/v1/assistant/questions` | The caller's earlier questions |  |
 | `POST` | `/api/v1/assistant/questions` | Ask the assistant |  |
+| `GET` | `/api/v1/assistant/questions/{run_id}` | One question, its progress and its answer |  |
 | `POST` | `/api/v1/assistant/questions/{run_id}/review` | Accept or reject the advice |  |
 
 ## Partners

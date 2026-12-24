@@ -146,6 +146,20 @@ class Story:
 
         return self.until(" or ".join(states), probe)
 
+    def ask(self, who: str, question: str, document_id: str | None = None) -> dict:
+        """Ask the assistant and wait. With a language model this can take more than a minute."""
+        asked = self.people.call(
+            who, "POST", "/assistant/questions", json={"question": question, "document_id": document_id}
+        )
+        for _ in range(400):
+            answer = self.people.call(who, "GET", f"/assistant/questions/{asked['id']}")
+            if answer["status"] == "FAILED":
+                raise ScenarioFailed("The assistant could not answer")
+            if answer["status"] != "RUNNING":
+                return answer
+            time.sleep(0.5)
+        raise ScenarioFailed("The assistant did not answer in time")
+
     # Shared steps
 
     def investor(self, cash: int, **changes: Any) -> dict:
@@ -351,12 +365,7 @@ def mismatch(s: Story) -> None:
     s.tell(
         "priya", "Filed the sponsor's letter", "It says that the sponsor's own statement line was typed incorrectly."
     )
-    advice = s.people.call(
-        "marcus",
-        "POST",
-        "/assistant/questions",
-        json={"question": f"Why did {b['number']} break and what should we do?"},
-    )
+    advice = s.ask("marcus", f"Why did {b['number']} break and what should we do?")
     s.check(
         "The assistant explained it with citations",
         bool(advice["result"]["citations"]),
@@ -417,12 +426,7 @@ def documents(s: Story) -> None:
         files={"file": ("agreement.txt", text.encode(), "text/plain")},
     )
     s.tell("priya", "Uploaded a synthetic subscription agreement", "Stored with a hash and indexed for this investor.")
-    advice = s.people.call(
-        "priya",
-        "POST",
-        "/assistant/questions",
-        json={"question": "Is this agreement complete, and what does policy require?", "document_id": saved["id"]},
-    )
+    advice = s.ask("priya", "Is this agreement complete, and what does policy require?", saved["id"])
     answer = advice["result"]["answer"]
     s.check("Missing fields were found", all(f in answer for f in ("Accreditation basis", "Signature")), answer[:700])
     s.check(

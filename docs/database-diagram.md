@@ -92,6 +92,7 @@ erDiagram
         jsonb tool_calls
         jsonb model_calls
         numeric cost_usd
+        jsonb progress
         datetime created_at
         datetime reviewed_at
         string review_note

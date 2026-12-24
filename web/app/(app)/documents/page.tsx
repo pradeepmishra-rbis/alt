@@ -3,7 +3,7 @@
 import { CheckCircle2, Download, FileUp, ShieldAlert, XCircle } from "lucide-react";
 import { useState } from "react";
 import { useAct } from "@/components/act";
-import { AnswerView, Working } from "@/components/assistant";
+import { Investigation } from "@/components/assistant";
 import { Button, Card, CardHead, Dialog, Empty, Field, Input, Loading, PageHead, Problem, Select, Tag } from "@/components/ui";
 import { useApi } from "@/lib/api";
 import { cn } from "@/lib/cn";
@@ -55,14 +55,15 @@ export default function Documents() {
 
 function Detail({ doc, staff }: { doc: Doc; staff: boolean }) {
   const act = useAct();
-  const [answer, setAnswer] = useState<Answer | null>(null);
+  const [asked, setAsked] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const latest = doc.versions[0]!;
   const read = latest.extracted;
   const letter = doc.kind === "SETTLEMENT_CONFIRMATION";
   async function ask(question: string) {
     setBusy(true);
-    setAnswer(await act<Answer>("/assistant/questions", { body: { question, document_id: doc.id } }));
+    const run = await act<Answer>("/assistant/questions", { body: { question, document_id: doc.id } });
+    if (run) setAsked(run.id);
     setBusy(false);
   }
   return (
@@ -99,8 +100,7 @@ function Detail({ doc, staff }: { doc: Doc; staff: boolean }) {
         )}
         <p className="num border-t border-line px-5 py-3 text-xs break-all text-faint">SHA-256 {latest.sha256}</p>
       </Card>
-      {busy && <Working />}
-      {answer && <AnswerView answer={answer} onChange={setAnswer} />}
+      {asked && <Investigation key={asked} id={asked} />}
     </div>
   );
 }

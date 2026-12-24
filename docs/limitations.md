@@ -39,6 +39,7 @@ This is a strong reference implementation and not a production system. The core 
 **Platform**
 - One worker is assumed. Listeners share work safely, but timers and reconciliation would run in each worker.
 - Outbox, inbox and audit tables grow without archiving.
+- Investigations run inside the API process. Restarting it ends them, and the person has to ask again.
 - Scenario progress is kept in the API's memory, so restarting the API forgets it. The transactions remain.
 - The sponsor simulator also keeps its book in memory. After it restarts, statement lines already received remain in the platform.
 - Idempotency keys do not expire.

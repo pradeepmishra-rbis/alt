@@ -25,10 +25,12 @@ from aitp.contexts.assistant.gateway import LimitReached, Model, ModelUnavailabl
 from aitp.contexts.assistant.graph import (
     NOTICE,
     Agent,
+    Emit,
     Finding,
     break_cause,
     cite,
     eligibility_cause,
+    silent,
     specialists,
     transaction_cause,
 )
@@ -245,7 +247,7 @@ def _problems(error: ValidationError) -> str:
     return "Check these arguments: " + ", ".join(".".join(map(str, e["loc"])) for e in error.errors())
 
 
-def build(tools: ToolClient, model: Model, checkpointer: Any):
+def build(tools: ToolClient, model: Model, checkpointer: Any, emit: Emit = silent):
     team, offered = specialists(model), toolbox(tools.principal)
 
     def lead(state: State) -> dict:
@@ -256,6 +258,7 @@ def build(tools: ToolClient, model: Model, checkpointer: Any):
             who = tools.principal.role.replace("_", " ")
             about = f"Asked by: {who}. Today is {clock.today()}.{document}\n\nQuestion: {state['question']}"
             messages = update["messages"] = [SystemMessage(INSTRUCTIONS), HumanMessage(about)]
+        emit({"kind": "thinking", "turn": state.get("turns", 0) + 1})
         try:
             reply = model.next_step(messages, offered)
         except LimitReached as limit:
@@ -281,6 +284,11 @@ def build(tools: ToolClient, model: Model, checkpointer: Any):
             name, given = call["name"], call["args"]
             if name in ("track_causes", "submit_report"):
                 answers.append((call["id"] or "", _note(name, given, update)))
+                if name == "track_causes" and "causes" in update:
+                    # Shown before the report exists, so it passes the same check first.
+                    seen = [*state.get("evidence", []), *update["evidence"]]
+                    texts = [*map(_text_of, seen), state["question"]]
+                    emit({"kind": "causes", "causes": _board(update["causes"], None, seen, texts)})
                 continue
             if checks >= MAX_CHECKS or turns >= MAX_TURNS:
                 answers.append((call["id"] or "", "Refused: no checks are left."))
@@ -290,14 +298,18 @@ def build(tools: ToolClient, model: Model, checkpointer: Any):
             if strangers:
                 update["refused"].append({"tool": name, "arguments": {k: str(v) for k, v in given.items()}})
                 answers.append((call["id"] or "", "Refused: that record is not part of this case."))
+                emit({"kind": "refused", "agent": ASK[name][0] if name in ASK else LEAD, "tool": name})
                 continue
+            emit({"kind": "check", "agent": ASK[name][0] if name in ASK else LEAD, "tool": name})
             try:
                 item, shown = _check(name, given, state)
             except DomainError as error:
                 answers.append((call["id"] or "", f"No result: {error.message}"))
+                emit({"kind": "no_result", "agent": ASK[name][0] if name in ASK else LEAD, "tool": name})
                 continue
             item["id"] = f"E{len(state.get('evidence', [])) + len(update['evidence']) + 1}"
             update["evidence"].append(item)
+            emit({"kind": "evidence", "agent": item["agent"], "id": item["id"], "text": item["headline"]})
             answers.append((call["id"] or "", f"Source {item['id']}\n{shown[:LONGEST_RESULT]}"))
         if not update.get("report") and turns >= MAX_TURNS:
             update["stopped"] = f"The limit of {MAX_TURNS} turns was reached."
@@ -337,7 +349,8 @@ def build(tools: ToolClient, model: Model, checkpointer: Any):
             proof = PROOF.get(name, lambda _: None)(result)
             citations = cite(result) if name == "search_fund_documents" else []
             item: dict[str, Any] = {"agent": LEAD, "tool": name, "records": [result], "cause": proof, "finding": None}
-            item["headline"] = f"{(TOOLS[name].description).split('. ')[0].rstrip('.')}."
+            about = ", ".join(sorted(h for h in named_in(json.dumps(given)) if REFERENCE.fullmatch(h)))
+            item["headline"] = f"Looked up {name.split('_', 1)[1].replace('_', ' ')}{f' for {about}' if about else ''}."
             item["citations"] = [c.model_dump() for c in citations]
             item["confidence"] = result.get("confidence", "high")
             return item, json.dumps(result)
@@ -363,6 +376,7 @@ def build(tools: ToolClient, model: Model, checkpointer: Any):
         return "conclude" if state.get("report") or state.get("stopped") else "lead"
 
     def conclude(state: State) -> dict:
+        emit({"kind": "report"})
         return {"result": conclusion(state)}
 
     def needs_person(state: State) -> str:
@@ -419,6 +433,7 @@ def conclusion(state: State) -> dict:
     return {
         "route": "model",
         "answer": " ".join(filter(None, [note, answer])) or "The evidence does not support an answer.",
+        "note": note,
         "cause": cause,
         "document": documents[-1] if documents else None,
         "confidence": _confidence(report, cause, kept, removed, cited),
@@ -448,8 +463,9 @@ def _confidence(report: dict | None, cause: str | None, kept: list, removed: lis
     if not report or cause == "NOT_ESTABLISHED":
         return "low"
     order = ["none", "low", "medium", "high"]
-    levels = [i["confidence"] for i in cited] + (["medium"] if removed else [])
-    return min(levels, key=order.index)
+    # Once a cause is proven, a specialist that could not settle it alone no longer lowers the confidence.
+    settled = [i["confidence"] for i in cited if not (cause and i["cause"] == "NOT_ESTABLISHED")]
+    return min(["high", *settled, *(["medium"] if removed else [])], key=order.index)
 
 
 def _board(causes: list[dict], cause: str | None, evidence: list[dict], everything: list[str]) -> list[dict]:

@@ -1,5 +1,7 @@
 """HTTP API, version 1. Each route checks the caller, opens a scoped session and calls one service."""
 
+import contextvars
+import threading
 import uuid
 from collections.abc import Iterator
 from datetime import date
@@ -551,9 +553,19 @@ def download(document_id: uuid.UUID, db: Db, principal: Anyone) -> Response:
 # Assistant
 
 
-@router.post("/assistant/questions", tags=["assistant"], summary="Ask the assistant")
+@router.post("/assistant/questions", tags=["assistant"], status_code=202, summary="Ask the assistant")
 def ask(body: Question, principal: Staff) -> dict:
-    return assistant.ask(principal, body)
+    """Start an investigation and return at once. Read the question again to watch it and to get the answer."""
+    run = assistant.start(principal, body)
+    # Not a background task of the framework: that would hold this connection until the investigation ends.
+    work = contextvars.copy_context().run
+    threading.Thread(target=work, args=(assistant.carry_out, principal, run["id"], body), daemon=True).start()
+    return run
+
+
+@router.get("/assistant/questions/{run_id}", tags=["assistant"], summary="One question, its progress and its answer")
+def conversation(run_id: uuid.UUID, db: Db, principal: Staff) -> dict:
+    return assistant.view(db, run_id, principal)
 
 
 @router.get("/assistant/questions", tags=["assistant"], summary="The caller's earlier questions")

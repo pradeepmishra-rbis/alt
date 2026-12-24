@@ -111,14 +111,33 @@ export interface Citation { code: string; title: string; version: string; sectio
 export interface Recommendation {
   action: string; label: string; reason: string; link: string; prefill: Record<string, string>;
 }
+export interface TrackedCause { cause: string; text: string; status: "open" | "supported" | "ruled_out"; why: string }
+export type Progress = { at: string } & (
+  | { kind: "thinking"; turn: number }
+  | { kind: "check" | "refused" | "no_result"; agent: string; tool: string | null }
+  | { kind: "evidence"; agent: string; id: string | null; text: string }
+  | { kind: "causes"; causes: TrackedCause[] }
+  | { kind: "fallback"; text: string }
+  | { kind: "report" }
+);
+export interface ReadDocument {
+  document: { id: string; title: string; version: number; kind: string }; read_by: string;
+  fields: { key: string; label: string; value: string | null; present: boolean; quote: string | null }[];
+  unconfirmed: string[];
+}
+export interface Finished {
+  route: "model" | "rules"; answer: string; note: string | null; confidence: "high" | "medium" | "low" | "none";
+  agents: string[]; citations: Citation[]; recommendations: Recommendation[]; missing: string[];
+  removed_as_unsupported: number; notice: string; incomplete: string | null; fallback: string | null;
+  claims: { text: string; sources: string[] }[]; causes: TrackedCause[]; document: ReadDocument | null;
+  evidence: { id: string; agent: string; tool: string; headline: string }[]; refused: { tool: string }[];
+  findings: { agent: string; headline: string; details: string[]; confidence: string }[];
+}
 export interface Answer {
-  id: string; question: string; status: "ANSWERED" | "AWAITING_REVIEW" | "ACCEPTED" | "DISMISSED"; model: string;
-  created_at: string; tool_calls: { tool: string; arguments: Record<string, string>; via: string }[];
-  result: {
-    answer: string; confidence: "high" | "medium" | "low" | "none"; agents: string[]; citations: Citation[];
-    recommendations: Recommendation[]; missing: string[]; removed_as_unsupported: number; notice: string;
-    findings: { agent: string; headline: string; details: string[]; confidence: string }[];
-  };
+  id: string; question: string; status: "RUNNING" | "ANSWERED" | "AWAITING_REVIEW" | "ACCEPTED" | "DISMISSED" | "FAILED";
+  model: string; created_at: string; cost_usd: string; model_calls: { seconds: number }[];
+  tool_calls: { tool: string; arguments: Record<string, string>; via: string }[];
+  progress?: Progress[]; result: Finished | null;
 }
 export interface Reconciliation {
   runs: { id: string; started_by: string; started_at: string; checked: number; matched: number; in_transit: number;

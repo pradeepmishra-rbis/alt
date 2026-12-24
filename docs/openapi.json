@@ -1810,6 +1810,7 @@
      "assistant"
     ],
     "summary": "Ask the assistant",
+    "description": "Start an investigation and return at once. Read the question again to watch it and to get the answer.",
     "operationId": "ask_api_v1_assistant_questions_post",
     "requestBody": {
      "content": {
@@ -1822,7 +1823,7 @@
      "required": true
     },
     "responses": {
-     "200": {
+     "202": {
       "description": "Successful Response",
       "content": {
        "application/json": {
@@ -1830,6 +1831,51 @@
          "additionalProperties": true,
          "type": "object",
          "title": "Response Ask Api V1 Assistant Questions Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/assistant/questions/{run_id}": {
+   "get": {
+    "tags": [
+     "assistant"
+    ],
+    "summary": "One question, its progress and its answer",
+    "operationId": "conversation_api_v1_assistant_questions__run_id__get",
+    "parameters": [
+     {
+      "name": "run_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Run Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": true,
+         "title": "Response Conversation Api V1 Assistant Questions  Run Id  Get"
         }
        }
       }

@@ -26,13 +26,17 @@ The setting is private fund investing. An investor's order passes through eligib
 
 Every answer can show its work:
 
-![Two agents and two read-only tool calls behind one answer, with the note that every amount, date and reference was checked](docs/images/assistant-work.png)
+![Two agents and two read-only tool calls behind one answer from the fixed rules, with the note that every amount, date and reference was checked](docs/images/assistant-work.png)
 
 ### What is live and what is not
 
 By default no language model is called. Planning, tool use, search and the evidence check run as ordinary code, so the demonstration costs nothing, needs no key and gives the same answer each time. The default search matches wording, not meaning.
 
 With a model configured, the model leads the investigation and reads documents, for up to $0.50 a question. The suggested one is Claude Sonnet 5.6: put `AITP_LLM_MODEL=anthropic:claude-sonnet-5-6` and your `ANTHROPIC_API_KEY` in a `.env` file. This route is built and tested with a stand-in for the model. **No live model has been scored yet**, on Claude or any other provider. The fixed rules get 18 of [40 test cases](docs/evaluation.md) right, which is the score to beat. [AI architecture](docs/ai-architecture.md) explains the design and its trade-offs.
+
+![An investigation in progress: four possible causes, two of them ruled out, three numbered pieces of evidence, and the document specialist at work](docs/images/investigation.png)
+
+*The screen of a model-led investigation. For this picture a scripted stand-in played the model, on the real platform.*
 
 ## Five main pages
 
