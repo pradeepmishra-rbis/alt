@@ -10,6 +10,8 @@ from decimal import Decimal
 from sqlalchemy import func, select
 
 from aitp.contexts.approval import service as approval
+from aitp.contexts.assistant import knowledge
+from aitp.contexts.assistant.extraction import extract
 from aitp.contexts.document import service as document
 from aitp.contexts.eligibility.rules import REQUIRED_DOCUMENTS
 from aitp.contexts.investor import service as investor
@@ -36,9 +38,9 @@ FUNDS = [
     # code, name, class, sponsor, minimum, first call, qualified purchaser, risk, status, lock-up, first NAV, growth
     (
         "NGP4",
-        "Northgate Growth Partners IV",
+        "Nettlemark Growth Partners IV",
         "PRIVATE_EQUITY",
-        ("NORTHGATE", "Northgate Capital"),
+        ("NETTLEMARK", "Nettlemark Capital"),
         100000,
         "0.25",
         False,
@@ -50,9 +52,9 @@ FUNDS = [
     ),
     (
         "HBC2",
-        "Harborline Buyout Fund II",
+        "Hollowbrook Buyout Fund II",
         "PRIVATE_EQUITY",
-        ("HARBOR", "Harborline Partners"),
+        ("HOLLOWBROOK", "Hollowbrook Partners"),
         500000,
         "0.20",
         True,
@@ -64,9 +66,9 @@ FUNDS = [
     ),
     (
         "CSD1",
-        "Cedar Street Direct Lending",
+        "Cobblestow Direct Lending",
         "PRIVATE_CREDIT",
-        ("CEDAR", "Cedar Street Credit"),
+        ("COBBLESTOW", "Cobblestow Credit"),
         50000,
         "1.00",
         False,
@@ -78,9 +80,9 @@ FUNDS = [
     ),
     (
         "MPC3",
-        "Meridian Point Credit Opportunities III",
+        "Marlowe Pike Credit Opportunities III",
         "PRIVATE_CREDIT",
-        ("MERIDIAN", "Meridian Point"),
+        ("MARLOWE", "Marlowe Pike"),
         250000,
         "0.50",
         True,
@@ -92,9 +94,9 @@ FUNDS = [
     ),
     (
         "TRE5",
-        "Terrace Real Estate Income V",
+        "Tamberline Real Estate Income V",
         "REAL_ESTATE",
-        ("TERRACE", "Terrace Property Group"),
+        ("TAMBERLINE", "Tamberline Property Group"),
         25000,
         "1.00",
         False,
@@ -106,9 +108,9 @@ FUNDS = [
     ),
     (
         "OLF2",
-        "Oakline Logistics Fund II",
+        "Oxmere Logistics Fund II",
         "REAL_ESTATE",
-        ("OAKLINE", "Oakline Real Assets"),
+        ("OXMERE", "Oxmere Real Assets"),
         100000,
         "0.40",
         False,
@@ -120,9 +122,9 @@ FUNDS = [
     ),
     (
         "SVX1",
-        "Sparrow Ventures Early Stage I",
+        "Saltvine Ventures Early Stage I",
         "VENTURE_CAPITAL",
-        ("SPARROW", "Sparrow Ventures"),
+        ("SALTVINE", "Saltvine Ventures"),
         100000,
         "0.15",
         False,
@@ -134,9 +136,9 @@ FUNDS = [
     ),
     (
         "BLV3",
-        "Bluecrest Venture Growth III",
+        "Bluehollow Venture Growth III",
         "VENTURE_CAPITAL",
-        ("BLUEHILL", "Bluehill Ventures"),
+        ("BLUEHOLLOW", "Bluehollow Ventures"),
         250000,
         "0.25",
         True,
@@ -155,7 +157,7 @@ SUMMARIES = {
 }
 INVESTORS = [
     # name, kind, risk, income, net worth, investable, accredited, qualified purchaser, cash
-    ("Eleanor Whitfield", "INDIVIDUAL", "AGGRESSIVE", 620000, 8400000, 5200000, True, True, 1500000),
+    ("Eleanor Whitfield", "INDIVIDUAL", "AGGRESSIVE", 620000, 8400000, 5200000, True, True, 2000000),
     ("Ravi Menon", "INDIVIDUAL", "AGGRESSIVE", 310000, 2300000, 1600000, True, False, 60000),
     ("Whitfield Family Trust", "ENTITY", "MODERATE", 0, 21000000, 16500000, True, True, 4200000),
     ("Larkspur Endowment", "ENTITY", "AGGRESSIVE", 0, 64000000, 52000000, True, True, 9500000),
@@ -321,6 +323,7 @@ def _order(rng: random.Random, people: list, funds: list) -> tuple[investor.Inve
             return who, fund, amount
 
 
+PORTFOLIO = [(17, "CSD1", 150000), (13, "NGP4", 200000), (8, "TRE5", 75000)]  # days ago, fund, commitment
 OPEN_WORK: list[tuple[int, str | None, str]] = [  # hours ago, where it stops, how the sponsor behaves
     (110, None, "partial"),
     (98, None, "mismatch"),
@@ -339,6 +342,7 @@ def history(days: int = 75, seed: int = 7) -> None:
     use_sponsor(sponsor)
     with session_scope() as session:
         people = [p for p in investor.list_all(session) if p.legal_name not in ("Eleanor Whitfield", "Ravi Menon")]
+        eleanor = investor.get(session, uuid.UUID(PERSONAS["eleanor"].investor_id))
         funds = [f for f in product.list_all(session) if f.window_open]
     outcomes: list[tuple[str | None, str]] = [(None, "confirm")] * 15 + [("refused", "confirm"), (None, "reject")]
     base = clock.now()
@@ -355,6 +359,9 @@ def history(days: int = 75, seed: int = 7) -> None:
                     _walk(sponsor, who, fund, amount, stop, mode, rng)
                 if day % 7 == 4:
                     reconcile(sponsor)
+            for days_ago, code, size in PORTFOLIO:
+                clock.advance(base - timedelta(days=days_ago) - clock.now())
+                _walk(sponsor, eleanor, next(f for f in funds if f.code == code), D(size), None, "confirm", rng)
             for hours_ago, stop, mode in OPEN_WORK:
                 clock.advance(base - timedelta(hours=hours_ago) - clock.now())
                 while True:
@@ -365,6 +372,7 @@ def history(days: int = 75, seed: int = 7) -> None:
             reconcile(sponsor)
             _calls_and_distributions(rng)
         _documents()
+        _agreements()
     finally:
         use_sponsor(None)
 
@@ -376,6 +384,47 @@ def _calls_and_distributions(rng: random.Random) -> None:
             size = row["unfunded"] * D("0.2") if kind == "CAPITAL_CALL" else row["funded"] * D("0.03")
             position.request_activity(session, as_persona(user), row["id"], kind, size.quantize(D("0.01")))
     drain(CONSUMERS)
+
+
+AGREEMENT = """SYNTHETIC SUBSCRIPTION AGREEMENT (DEMONSTRATION ONLY)
+
+Investor name: {name}
+Account number: {account}
+Fund name: Nettlemark Growth Partners IV
+Commitment amount: $200,000.00
+Tax ID: 000-00-1000
+Accreditation basis: Net worth above $1 million, excluding the primary home
+Signature: {name}
+Signature date: {signed}
+"""
+
+
+def _agreements() -> None:
+    """One complete agreement, and one with gaps to investigate."""
+    with session_scope() as session:
+        people = {p.legal_name: p for p in investor.list_all(session)}
+        for name, gaps in (("Eleanor Whitfield", False), ("Amara Osei", True)):
+            who = people[name]
+            text = AGREEMENT.format(
+                name=name, account=who.accounts[0]["number"], signed=clock.today() - timedelta(days=14)
+            )
+            if gaps:
+                text = text.replace("Net worth above $1 million, excluding the primary home", "________").replace(
+                    f"Signature: {name}", "Signature: "
+                )
+            saved = document.upload(
+                session,
+                as_persona("priya"),
+                kind="SUBSCRIPTION_AGREEMENT",
+                title="Nettlemark IV subscription agreement",
+                filename=f"agreement-{who.accounts[0]['number']}.txt",
+                content=text.encode(),
+                investor_id=who.id,
+            )
+            found = extract(text)
+            found.pop("values")
+            document.save_extraction(session, saved["id"], found)
+            knowledge.add_private_document(session, document.latest_text(session, as_persona("priya"), saved["id"]))
 
 
 def _documents() -> None:
@@ -401,8 +450,6 @@ def _documents() -> None:
 def main() -> None:
     telemetry.setup("aitp-seed")
     logging.getLogger("aitp.messaging").setLevel("ERROR")
-    from aitp.contexts.assistant import knowledge
-
     with session_scope() as session:
         added = knowledge.load_library(session)
         done = bool(session.scalar(select(func.count()).select_from(product.Fund)))

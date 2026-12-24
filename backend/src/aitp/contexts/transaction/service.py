@@ -703,7 +703,7 @@ def on_sponsor_rejected(session: Session, event: Envelope) -> None:
     row = _locked(session, event)
     if row.state == State.SETTLEMENT_PENDING:
         _apply(session, row, "sponsor_rejected", SYSTEM, f"Sponsor rejected: {payload.reason}")
-        alert(session, row.id, "settlement", f"{row.reference}: sponsor rejected. {payload.reason}", "high")
+        alert(session, row.id, "settlement", f"{row.reference}: Sponsor rejected it. {payload.reason}", "high")
         _undo(session, row, event)
 
 

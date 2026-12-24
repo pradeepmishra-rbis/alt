@@ -367,7 +367,7 @@ AGREEMENT = """SYNTHETIC SUBSCRIPTION AGREEMENT (DEMONSTRATION ONLY)
 
 Investor name: {name}
 Account number: {account}
-Fund name: Northgate Growth Partners IV
+Fund name: Nettlemark Growth Partners IV
 Commitment amount: $100,000.00
 Tax ID: 000-00-0000
 Accreditation basis: ________

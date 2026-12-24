@@ -1,6 +1,6 @@
 ---
 code: OFF-NGP4
-title: Northgate Growth Partners IV Offering Summary
+title: Nettlemark Growth Partners IV Offering Summary
 version: "1.0"
 kind: OFFERING
 audience: everyone
@@ -8,7 +8,7 @@ audience: everyone
 SYNTHETIC FUND. Not an offer of securities.
 
 ## Strategy
-Northgate Growth Partners IV buys and builds mid-sized private companies in North America.
+Nettlemark Growth Partners IV buys and builds mid-sized private companies in North America.
 
 ## Terms
 The minimum commitment is $100,000. The fund calls 25% of the commitment at closing and the rest over about four years. The fund term is ten years.

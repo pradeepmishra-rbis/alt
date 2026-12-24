@@ -1,6 +1,6 @@
 ---
 code: OFF-HBC2
-title: Harborline Buyout Fund II Offering Summary
+title: Hollowbrook Buyout Fund II Offering Summary
 version: "1.1"
 kind: OFFERING
 audience: everyone

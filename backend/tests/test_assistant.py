@@ -22,7 +22,7 @@ from aitp.seed import as_persona
 
 SAMPLE = """Investor name: {name}
 Account number: {account}
-Fund name: Northgate Growth Partners IV
+Fund name: Nettlemark Growth Partners IV
 Commitment amount: $100,000
 Tax ID: 000-00-1234
 Accreditation basis: Net worth above $1 million

@@ -1,6 +1,6 @@
 ---
 code: OFF-TRE5
-title: Terrace Real Estate Income V Offering Summary
+title: Tamberline Real Estate Income V Offering Summary
 version: "1.0"
 kind: OFFERING
 audience: everyone

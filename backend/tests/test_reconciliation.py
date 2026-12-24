@@ -174,10 +174,10 @@ def test_a_sponsor_line_that_arrives_early_is_not_a_break(flow):
     assert flow.get(tid)["state"] == "EXCEPTION"
     flow.reconcile()
     with session_scope() as s:
-        ours = {r["external_id"] for r in reconciliation.external_for(s, str(tid))}
+        ours = {r["external_id"] for r in recon.external_for(s, str(tid))}
         flagged = {
             x["id"]
-            for b in reconciliation.breaks(s)
+            for b in recon.breaks(s)
             for v in b["sources"].values()
             if isinstance(v, list)
             for x in v
