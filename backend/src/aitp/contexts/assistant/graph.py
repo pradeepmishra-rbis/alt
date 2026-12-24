@@ -65,6 +65,7 @@ class State(TypedDict, total=False):
     evidence: Annotated[list[str], operator.add]
     rounds: int
     draft: str
+    written_by: str
     removed: list[str]
     result: dict
     review: dict
@@ -462,7 +463,8 @@ def build(tools: ToolClient, model: Model, checkpointer: Any):
             "Do not add amounts, dates, names or decisions. Do not claim that anything was approved, posted or fixed. "
             "Write at most 120 words of plain prose."
         )
-        return {"draft": model.write(system, f"Question: {state['question']}\n{facts}", fallback)}
+        draft = model.write(system, f"Question: {state['question']}\n{facts}", fallback)
+        return {"draft": draft.text, "written_by": draft.model}
 
     def verify(state: State) -> dict:
         evidence = [*state.get("evidence", []), state["question"]]

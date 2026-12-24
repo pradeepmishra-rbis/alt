@@ -4,11 +4,13 @@ import json
 import httpx
 import pytest
 from conftest import bearer
+from langchain_core.messages import AIMessage
 from sqlalchemy import select, text
 
 from aitp.contexts.assistant import extraction, knowledge
 from aitp.contexts.assistant import service as assistant
 from aitp.contexts.assistant.client import DirectTools, McpTools
+from aitp.contexts.assistant.gateway import OFFLINE, Draft, HostedModel
 from aitp.contexts.assistant.graph import Question, plan_for, unsupported
 from aitp.contexts.assistant.tools import TOOLS, call_tool
 from aitp.contexts.document import service as document
@@ -168,16 +170,35 @@ def test_unsupported_figures_are_caught():
 
 def test_invented_figures_from_a_model_are_removed(flow, monkeypatch):
     class Inventive:
-        name = "inventive"
-
         def write(self, system, prompt, fallback):
-            return fallback + " The balance is $9,999,999.00."
+            return Draft(fallback + " The balance is $9,999,999.00.", "inventive")
 
     monkeypatch.setattr(assistant, "get_model", lambda: Inventive())
     reference = flow.get(flow.submit(flow.new_investor()))["reference"]
     result = ask("marcus", f"What is the status of {reference}?")["result"]
     assert "9,999,999" not in result["answer"]
     assert result["removed_as_unsupported"] == 1
+
+
+@pytest.mark.parametrize(
+    ("reply", "text", "writer"),
+    [
+        (AIMessage("Short answer.", response_metadata={"stop_reason": "end_turn"}), "Short answer.", "hosted"),
+        (AIMessage("Half an ans", response_metadata={"stop_reason": "max_tokens"}), "offline text", OFFLINE),
+        (AIMessage("", response_metadata={"stop_reason": "refusal"}), "offline text", OFFLINE),
+        (TimeoutError("no answer"), "offline text", OFFLINE),
+    ],
+)
+def test_a_hosted_model_is_credited_only_for_a_complete_answer(reply, text, writer):
+    class Client:
+        def invoke(self, messages):
+            if isinstance(reply, Exception):
+                raise reply
+            return reply
+
+    model = HostedModel.__new__(HostedModel)
+    model.name, model.client = "hosted", Client()
+    assert model.write("system", "facts", "offline text") == Draft(text, writer)
 
 
 def test_break_investigation_waits_for_a_person_and_changes_nothing(flow):
