@@ -506,6 +506,10 @@ def register_file(session: Session, **fields) -> ExternalFile:
     return row
 
 
+def count_open(session: Session) -> int:
+    return session.scalar(select(func.count()).select_from(Break).where(Break.status != "RESOLVED")) or 0
+
+
 def file_already_loaded(session: Session, sha256: str) -> bool:
     query = select(ExternalFile.id).where(ExternalFile.sha256 == sha256, ExternalFile.status.in_(("LOADED", "PARTIAL")))
     return session.scalar(query) is not None

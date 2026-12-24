@@ -21,7 +21,8 @@ class ToolClient(Protocol):
 
 class DirectTools:
     def __init__(self, principal: Principal):
-        self.principal, self.log = principal, []
+        self.principal = principal
+        self.log: list[dict] = []
 
     def call(self, name: str, **arguments: Any) -> dict:
         self.log.append({"tool": name, "arguments": {k: str(v) for k, v in arguments.items()}, "via": "direct"})
@@ -32,7 +33,8 @@ class McpTools:
     """Passes on the user's own token, so the assistant can never see more than the user can."""
 
     def __init__(self, principal: Principal):
-        self.principal, self.log = principal, []
+        self.principal = principal
+        self.log: list[dict] = []
 
     def call(self, name: str, **arguments: Any) -> dict:
         self.log.append({"tool": name, "arguments": {k: str(v) for k, v in arguments.items()}, "via": "mcp"})

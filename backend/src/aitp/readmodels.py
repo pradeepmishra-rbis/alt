@@ -230,6 +230,7 @@ def operations(session: Session) -> dict:
     return {
         "outbox_waiting": pending[0],
         "oldest_waiting_seconds": (now - pending[1]).total_seconds() if pending[1] else 0,
+        "dead_letters_open": session.scalar(select(func.count(DeadLetter.id)).where(DeadLetter.replayed_at.is_(None))),
         "event_p95_seconds": round(float(slow), 3) if slow is not None else None,
         "consumers": [{"name": c, "handled": n, "duplicates_ignored": int(d or 0), "last": at} for c, n, d, at in busy],
         "dead_letters": [

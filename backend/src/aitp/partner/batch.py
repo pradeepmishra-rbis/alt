@@ -120,7 +120,7 @@ def sweep() -> list[dict]:
     """Pick up complete drops, load them, and move them to the processed folder."""
     folder = Path(get_settings().inbound_dir)
     done = folder.parent / "processed"
-    results = []
+    results: list[dict] = []
     if not folder.exists():
         return results
     done.mkdir(parents=True, exist_ok=True)

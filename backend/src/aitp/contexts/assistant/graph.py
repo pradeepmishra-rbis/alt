@@ -3,6 +3,7 @@
 State holds questions and findings only. Access tokens stay outside it, so none reach a checkpoint.
 """
 
+import json
 import operator
 import re
 import uuid
@@ -372,7 +373,7 @@ def _from_passages(agent: Agent, result: dict) -> Finding:
     )
 
 
-SPECIALISTS: dict[str, Callable[[State, ToolClient], tuple[Finding, list[dict]]]] = {
+SPECIALISTS: dict[Agent, Callable[[State, ToolClient], tuple[Finding, list[dict]]]] = {
     "transaction": transaction_agent,
     "eligibility": eligibility_agent,
     "document": document_agent,
@@ -428,17 +429,15 @@ def build(tools: ToolClient, model: Model, checkpointer: Any):
     def route(state: State) -> list[str]:
         return state["plan"] or ["consolidate"]
 
-    def specialist(name: str):
+    def specialist(name: Agent):
         def node(state: State) -> dict:
-            import json
-
             try:
                 finding, evidence = SPECIALISTS[name](state, tools)
             except DomainError as error:
                 finding, evidence = (
                     Finding(
                         agent=name,
-                        headline=f"{TITLES[name]} could not finish.",  # type: ignore
+                        headline=f"{TITLES[name]} could not finish.",
                         details=[error.message],
                         confidence="none",
                         missing=[error.message],
@@ -468,7 +467,8 @@ def build(tools: ToolClient, model: Model, checkpointer: Any):
     def verify(state: State) -> dict:
         evidence = [*state.get("evidence", []), state["question"]]
         sentences = re.split(r"(?<=[.!?])\s+(?=[A-Z])", state["draft"])
-        kept, removed = [], []
+        kept: list[str] = []
+        removed: list[str] = []
         for sentence in sentences:
             (removed if unsupported(sentence, evidence) else kept).append(sentence)
         findings = _in_order(state["findings"])

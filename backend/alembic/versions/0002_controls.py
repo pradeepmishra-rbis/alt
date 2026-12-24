@@ -3,6 +3,9 @@
 These hold even if application code is wrong.
 """
 
+from sqlalchemy.engine import make_url
+
+from aitp.config import get_settings
 from alembic import op
 
 revision = "0002"
@@ -23,11 +26,17 @@ EXCEPTION APPROVED|EXCEPTION SETTLEMENT_PENDING|EXCEPTION RECONCILIATION_PENDING
 EXCEPTION RECONCILED|EXCEPTION FAILED
 """
 
-ALL = ("platform, investor, product, eligibility, txn, funding, approval, settlement, ledger, position, recon, "
-       "document, assistant")
+ALL = (
+    "platform, investor, product, eligibility, txn, funding, approval, settlement, ledger, position, recon, "
+    "document, assistant"
+)
 INVESTOR_TABLES = {
-    "investor.investor": "id", "investor.account": "investor_id", "txn.subscription": "investor_id",
-    "position.position": "investor_id", "document.document": "investor_id", "assistant.private_chunk": "investor_id",
+    "investor.investor": "id",
+    "investor.account": "investor_id",
+    "txn.subscription": "investor_id",
+    "position.position": "investor_id",
+    "document.document": "investor_id",
+    "assistant.private_chunk": "investor_id",
 }
 
 
@@ -35,22 +44,29 @@ def upgrade() -> None:
     op.execute("CREATE SEQUENCE txn.reference_seq START 10001")
     op.execute("CREATE SEQUENCE recon.break_seq START 1001")
 
-    # Roles. Passwords here are for local use; AWS uses managed secrets.
-    for role in ("aitp_app", "aitp_ledger"):
+    # Roles. Passwords come from the settings; aitp.migrate applies them again on every run.
+    settings = get_settings()
+    for url in (settings.app_database_url, settings.ledger_database_url):
+        login = make_url(url)
+        role, password = login.username, str(login.password).replace("'", "''")
         op.execute(
             f"DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '{role}') "
-            f"THEN CREATE ROLE {role} LOGIN PASSWORD '{role}'; END IF; END $$"
+            f"THEN CREATE ROLE {role} LOGIN PASSWORD '{password}'; END IF; END $$"
         )
     op.execute(f"GRANT USAGE ON SCHEMA {ALL} TO aitp_app")
     op.execute(f"GRANT SELECT, INSERT, UPDATE ON ALL TABLES IN SCHEMA {ALL} TO aitp_app")
     op.execute(f"GRANT USAGE ON ALL SEQUENCES IN SCHEMA {ALL} TO aitp_app")
     op.execute("GRANT DELETE ON assistant.chunk, assistant.private_chunk TO aitp_app")
     op.execute("REVOKE INSERT, UPDATE ON ledger.account, ledger.journal, ledger.journal_line FROM aitp_app")
-    op.execute("REVOKE UPDATE ON platform.audit, eligibility.decision, approval.decision, txn.state_change FROM aitp_app")
+    op.execute(
+        "REVOKE UPDATE ON platform.audit, eligibility.decision, approval.decision, txn.state_change FROM aitp_app"
+    )
     op.execute("REVOKE INSERT, UPDATE ON txn.allowed_transition FROM aitp_app")
 
     op.execute("GRANT USAGE ON SCHEMA ledger, platform TO aitp_ledger")
-    op.execute("GRANT SELECT, INSERT ON ledger.journal, ledger.journal_line, platform.audit, platform.outbox TO aitp_ledger")
+    op.execute(
+        "GRANT SELECT, INSERT ON ledger.journal, ledger.journal_line, platform.audit, platform.outbox TO aitp_ledger"
+    )
     op.execute("GRANT SELECT, INSERT, UPDATE ON ledger.account, platform.inbox TO aitp_ledger")
     op.execute("GRANT USAGE ON ALL SEQUENCES IN SCHEMA ledger, platform TO aitp_ledger")
 
@@ -59,12 +75,22 @@ def upgrade() -> None:
         CREATE FUNCTION platform.refuse_change() RETURNS trigger LANGUAGE plpgsql AS $$
         BEGIN RAISE EXCEPTION '% is append-only', TG_TABLE_NAME USING ERRCODE = 'restrict_violation'; END $$
     """)
-    for table in ("ledger.journal", "ledger.journal_line", "platform.audit", "eligibility.decision",
-                  "approval.decision", "txn.state_change"):
-        op.execute(f"CREATE TRIGGER append_only BEFORE UPDATE OR DELETE ON {table} "
-                   "FOR EACH ROW EXECUTE FUNCTION platform.refuse_change()")
-        op.execute(f"CREATE TRIGGER no_truncate BEFORE TRUNCATE ON {table} "
-                   "FOR EACH STATEMENT EXECUTE FUNCTION platform.refuse_change()")
+    for table in (
+        "ledger.journal",
+        "ledger.journal_line",
+        "platform.audit",
+        "eligibility.decision",
+        "approval.decision",
+        "txn.state_change",
+    ):
+        op.execute(
+            f"CREATE TRIGGER append_only BEFORE UPDATE OR DELETE ON {table} "
+            "FOR EACH ROW EXECUTE FUNCTION platform.refuse_change()"
+        )
+        op.execute(
+            f"CREATE TRIGGER no_truncate BEFORE TRUNCATE ON {table} "
+            "FOR EACH STATEMENT EXECUTE FUNCTION platform.refuse_change()"
+        )
 
     # Debits must equal credits when the transaction commits.
     op.execute("""
@@ -83,12 +109,18 @@ def upgrade() -> None:
             RETURN NULL;
         END $$
     """)
-    op.execute("CREATE CONSTRAINT TRIGGER balanced AFTER INSERT ON ledger.journal DEFERRABLE INITIALLY DEFERRED "
-               "FOR EACH ROW EXECUTE FUNCTION ledger.check_balanced()")
-    op.execute("CREATE CONSTRAINT TRIGGER balanced AFTER INSERT ON ledger.journal_line DEFERRABLE INITIALLY DEFERRED "
-               "FOR EACH ROW EXECUTE FUNCTION ledger.check_balanced()")
-    op.execute("ALTER TABLE ledger.account ADD CONSTRAINT not_below_zero CHECK (NOT floor_zero OR "
-               "CASE normal_side WHEN 'D' THEN debits - credits ELSE credits - debits END >= 0)")
+    op.execute(
+        "CREATE CONSTRAINT TRIGGER balanced AFTER INSERT ON ledger.journal DEFERRABLE INITIALLY DEFERRED "
+        "FOR EACH ROW EXECUTE FUNCTION ledger.check_balanced()"
+    )
+    op.execute(
+        "CREATE CONSTRAINT TRIGGER balanced AFTER INSERT ON ledger.journal_line DEFERRABLE INITIALLY DEFERRED "
+        "FOR EACH ROW EXECUTE FUNCTION ledger.check_balanced()"
+    )
+    op.execute(
+        "ALTER TABLE ledger.account ADD CONSTRAINT not_below_zero CHECK (NOT floor_zero OR "
+        "CASE normal_side WHEN 'D' THEN debits - credits ELSE credits - debits END >= 0)"
+    )
 
     # Closed state machine.
     for pair in ALLOWED.replace("\n", "").split("|"):
@@ -109,8 +141,10 @@ def upgrade() -> None:
             RETURN NEW;
         END $$
     """)
-    op.execute("CREATE TRIGGER closed_state_machine BEFORE INSERT OR UPDATE ON txn.subscription "
-               "FOR EACH ROW EXECUTE FUNCTION txn.check_transition()")
+    op.execute(
+        "CREATE TRIGGER closed_state_machine BEFORE INSERT OR UPDATE ON txn.subscription "
+        "FOR EACH ROW EXECUTE FUNCTION txn.check_transition()"
+    )
 
     # An investor session sees only its own rows. With no scope set, it sees nothing.
     for table, column in INVESTOR_TABLES.items():

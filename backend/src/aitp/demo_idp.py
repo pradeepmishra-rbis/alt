@@ -48,7 +48,7 @@ PERSONAS = {
         Persona(id="sam", name="Sam Reyes", title="System Administrator", roles=["system_administrator"]),
     )
 }
-CLIENTS = {"sponsor-simulator": ("local-demo-only", ["partner"])}
+CLIENTS = {"sponsor-simulator": (get_settings().partner_client_secret, ["partner"])}
 
 app = FastAPI(title="Demonstration identity provider", version="1.0")
 

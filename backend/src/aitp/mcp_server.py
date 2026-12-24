@@ -52,12 +52,8 @@ def _expose(entry: tools.Tool) -> Callable[..., Any]:
         except DomainError as error:
             raise ToolError(error.message) from error
 
-    run.__signature__ = signature.replace(
-        parameters=[  # type: ignore[attr-defined]
-            p.replace(kind=inspect.Parameter.KEYWORD_ONLY) for p in public
-        ],
-        return_annotation=dict[str, Any],
-    )
+    keywords = [p.replace(kind=inspect.Parameter.KEYWORD_ONLY) for p in public]
+    run.__signature__ = signature.replace(parameters=keywords, return_annotation=dict[str, Any])  # type: ignore[attr-defined]
     run.__annotations__ = {**{p.name: p.annotation for p in public}, "return": dict[str, Any]}
     del run.__wrapped__  # type: ignore[attr-defined]
     return run

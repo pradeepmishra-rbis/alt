@@ -6,6 +6,7 @@ import uuid
 from collections import defaultdict
 from datetime import date
 from decimal import Decimal
+from typing import Any
 
 from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
@@ -273,7 +274,7 @@ def interests_at_cost(session: Session, investor_account: str) -> Decimal:
 
 
 def trial_balance(session: Session) -> dict:
-    rows = [
+    rows: list[dict[str, Any]] = [
         {
             "code": a.code,
             "name": a.name,

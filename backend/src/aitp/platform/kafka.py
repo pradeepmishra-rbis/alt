@@ -15,8 +15,22 @@ log = logging.getLogger("aitp.kafka")
 COMMAND_TOPIC, EVENT_TOPIC, DEAD_TOPIC = "aitp.commands.v1", "aitp.events.v1", "aitp.dead-letters.v1"
 
 
+def connection() -> dict[str, str | int | float | bool]:
+    """Plain locally; TLS with a user name and password when AITP_KAFKA_USERNAME is set."""
+    settings = get_settings()
+    options: dict[str, str | int | float | bool] = {"bootstrap.servers": settings.kafka_bootstrap}
+    if settings.kafka_username:
+        options |= {
+            "security.protocol": "SASL_SSL",
+            "sasl.mechanism": "SCRAM-SHA-512",
+            "sasl.username": settings.kafka_username,
+            "sasl.password": settings.kafka_password,
+        }
+    return options
+
+
 def ensure_topics() -> None:
-    admin = AdminClient({"bootstrap.servers": get_settings().kafka_bootstrap})
+    admin = AdminClient(connection())
     existing = admin.list_topics(timeout=10).topics
     wanted = [
         NewTopic(t, num_partitions=3, replication_factor=1)
@@ -31,9 +45,8 @@ class Relay(threading.Thread):
     def __init__(self, stop: threading.Event):
         super().__init__(name="outbox-relay", daemon=True)
         self.stop_event = stop
-        self.producer = Producer(
-            {"bootstrap.servers": get_settings().kafka_bootstrap, "enable.idempotence": True, "linger.ms": 5}
-        )
+        self.failed: Exception | None = None
+        self.producer = Producer({**connection(), "enable.idempotence": True, "linger.ms": 5})
 
     def _send(self, envelope: Envelope) -> None:
         self.producer.produce(
@@ -48,7 +61,6 @@ class Relay(threading.Thread):
             self.failed = KafkaException(error)
 
     def _flush(self) -> None:
-        self.failed: Exception | None = None if not hasattr(self, "failed") else self.failed
         left = self.producer.flush(10)
         error, self.failed = self.failed, None
         if error or left:
@@ -76,7 +88,7 @@ class Listener(threading.Thread):
     def run(self) -> None:
         client = KafkaConsumer(
             {
-                "bootstrap.servers": get_settings().kafka_bootstrap,
+                **connection(),
                 "group.id": f"aitp.{self.consumer.name}",
                 "auto.offset.reset": "earliest",
                 "enable.auto.commit": False,
@@ -99,7 +111,7 @@ class Listener(threading.Thread):
                     client.seek(_position(message))
                     self.stop_event.wait(2)
                     continue
-                client.commit(message, asynchronous=False)
+                client.commit(message=message, asynchronous=False)
         finally:
             client.close()
 

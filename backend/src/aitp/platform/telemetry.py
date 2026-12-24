@@ -9,7 +9,7 @@ from opentelemetry import propagate, trace
 from opentelemetry.sdk.resources import Resource
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import BatchSpanProcessor
-from prometheus_client import Counter, Histogram
+from prometheus_client import Counter, Gauge, Histogram
 
 from aitp.config import get_settings
 
@@ -25,6 +25,11 @@ EVENT_LAG = Histogram(
     buckets=(0.05, 0.1, 0.25, 0.5, 1, 2, 5, 15, 60),
 )
 TRANSITIONS = Counter("aitp_transitions_total", "State transitions", ["from_state", "to_state"])
+OUTBOX_WAITING = Gauge("aitp_outbox_waiting", "Messages not yet published")
+OUTBOX_OLDEST = Gauge("aitp_outbox_oldest_seconds", "Age of the oldest message not yet published")
+DEAD_LETTERS = Gauge("aitp_dead_letters_open", "Failed messages nobody has replayed")
+OPEN_BREAKS = Gauge("aitp_reconciliation_breaks_open", "Reconciliation breaks not resolved")
+RECONCILED_AT = Gauge("aitp_reconciliation_last_success_timestamp_seconds", "When matching last finished")
 HTTP_SECONDS = Histogram("aitp_http_seconds", "Request time", ["method", "route", "status"])
 AI_TOOLS = Counter("aitp_ai_tool_calls_total", "Assistant tool calls", ["tool", "outcome"])
 

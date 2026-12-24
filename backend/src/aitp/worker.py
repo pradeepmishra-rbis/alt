@@ -8,6 +8,7 @@ from collections.abc import Callable
 
 from prometheus_client import start_http_server
 
+from aitp import readmodels
 from aitp.config import get_settings
 from aitp.contexts.reconciliation import service as reconciliation
 from aitp.contexts.transaction import service as transaction
@@ -36,6 +37,17 @@ def reconcile() -> None:
     pull_statement()
     with session_scope() as session:
         reconciliation.run(session)
+    telemetry.RECONCILED_AT.set_to_current_time()
+
+
+def measure() -> None:
+    """Publish backlog sizes for the alert rules."""
+    with session_scope() as session:
+        health = readmodels.operations(session)
+        telemetry.OPEN_BREAKS.set(reconciliation.count_open(session))
+    telemetry.OUTBOX_WAITING.set(health["outbox_waiting"])
+    telemetry.OUTBOX_OLDEST.set(health["oldest_waiting_seconds"])
+    telemetry.DEAD_LETTERS.set(health["dead_letters_open"])
 
 
 def every(seconds: float, task: Callable[[], object], stop: threading.Event) -> threading.Thread:
@@ -71,6 +83,7 @@ def main() -> None:
         t.start()
     every(5, check_deadlines, stop)
     every(5, batch.sweep, stop)
+    every(10, measure, stop)
     every(get_settings().reconcile_every_seconds, reconcile, stop)
     log.info("worker ready")
     while not stop.wait(1):

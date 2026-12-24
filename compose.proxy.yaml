@@ -1,0 +1,19 @@
+# For networks where a proxy re-signs TLS. Set CA_BUNDLE to its certificate file, then:
+# docker compose -f compose.yaml -f compose.proxy.yaml build
+x-build: &build
+  network: host
+  secrets: [ca]
+  args:
+    HTTPS_PROXY: ${HTTPS_PROXY:-}
+    NO_PROXY: ${NO_PROXY:-}
+services:
+  setup: { build: *build }
+  identity: { build: *build }
+  sponsor: { build: *build }
+  mcp: { build: *build }
+  api: { build: *build }
+  worker: { build: *build }
+  web: { build: *build }
+secrets:
+  ca:
+    file: ${CA_BUNDLE:?set CA_BUNDLE to the certificate file of the proxy}

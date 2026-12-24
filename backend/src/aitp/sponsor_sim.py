@@ -18,12 +18,13 @@ import httpx
 from fastapi import Depends, FastAPI, Form, Header, HTTPException
 from pydantic import BaseModel
 
+from aitp.config import get_settings
 from aitp.partner.sponsor import SponsorOrder
 
 log = logging.getLogger("sponsor")
 Mode = Literal["confirm", "reject", "partial", "duplicate", "mismatch", "silent"]
 CLIENT_ID = os.environ.get("SPONSOR_CLIENT_ID", "aitp-platform")
-CLIENT_SECRET = os.environ.get("SPONSOR_CLIENT_SECRET", "local-demo-only")
+CLIENT_SECRET = get_settings().sponsor_client_secret
 PLATFORM = os.environ.get("SPONSOR_PLATFORM_URL", "http://localhost:8000")
 IDENTITY = os.environ.get("SPONSOR_IDENTITY_URL", "http://localhost:8090")
 DELAY = float(os.environ.get("SPONSOR_DELAY_SECONDS", "1.5"))
@@ -149,7 +150,7 @@ def answer(reply: dict, times: int) -> None:
                         data={
                             "grant_type": "client_credentials",
                             "client_id": "sponsor-simulator",
-                            "client_secret": "local-demo-only",
+                            "client_secret": get_settings().partner_client_secret,
                         },
                     )
                     .raise_for_status()

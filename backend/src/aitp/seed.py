@@ -215,10 +215,10 @@ def reference_data() -> None:
                 session,
                 investor.NewInvestor(
                     legal_name=name,
-                    kind=kind,
+                    kind=kind,  # type: ignore[arg-type]
                     email=f"{name.split()[0].lower()}@example.com",
                     tax_id=f"000-00-{1000 + n}",
-                    risk_class=risk,
+                    risk_class=risk,  # type: ignore[arg-type]
                     annual_income=D(income),
                     net_worth=D(worth),
                     investable_assets=D(assets),
