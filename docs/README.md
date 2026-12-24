@@ -10,6 +10,7 @@
 | [Ledger](ledger.md) | Accounts, journals, controls |
 | [Security](security.md) and [threat model](threat-model.md) | Layers, roles, OWASP, STRIDE |
 | [AI architecture](ai-architecture.md) and [MCP tools](mcp-tools.md) | Agents, retrieval, controls, tool list |
+| [Assistant evaluation](evaluation.md) | 40 test cases, the baseline score, how scoring works |
 | [Scenarios](scenarios.md) | Sequence diagrams for the six stories |
 | [Architecture decisions](adr/README.md) | Eight records |
 | [API reference](api-reference.md) and [openapi.json](openapi.json) | Generated from the code |

@@ -54,6 +54,8 @@ class Finding(BaseModel):
     recommendations: list[Recommendation] = []
     confidence: Literal["high", "medium", "low", "none"] = "high"
     missing: list[str] = []
+    cause: str | None = None  # a code from causes.py, when the finding is about a cause
+    document: dict | None = None  # what was read from a document: fields, missing and differences
 
 
 class State(TypedDict, total=False):
@@ -115,6 +117,25 @@ def cite(result: dict, limit: int = 2) -> list[Citation]:
 
 
 # Specialists. Each reads through tools and returns a typed finding.
+
+
+WAITING = {
+    "APPROVAL_PENDING": "AWAITING_APPROVAL",
+    "APPROVED": "AWAITING_INSTRUCTION",
+    "SETTLEMENT_PENDING": "AWAITING_SPONSOR",
+    "ELIGIBILITY_REJECTED": "ELIGIBILITY_FAILED",
+}
+
+
+def _transaction_cause(status: dict) -> str | None:
+    state, origin, reason = status["state"], status["origin_state"], status["status_reason"] or ""
+    if state == "EXCEPTION" and origin == "FUNDING_PENDING":
+        return "INSUFFICIENT_CASH"
+    if state == "EXCEPTION" and origin == "SETTLEMENT_PENDING":
+        return "PARTIAL_SETTLEMENT" if reason.startswith("Sponsor accepted") else "AWAITING_SPONSOR"
+    if reason.startswith("Sponsor rejected"):
+        return "SPONSOR_REJECTED"
+    return WAITING.get(state)
 
 
 def transaction_agent(state: State, tools: ToolClient) -> tuple[Finding, list[dict]]:
@@ -181,6 +202,7 @@ def transaction_agent(state: State, tools: ToolClient) -> tuple[Finding, list[di
         details=details,
         citations=citations,
         recommendations=tips,
+        cause=_transaction_cause(status),
     ), evidence
 
 
@@ -227,6 +249,7 @@ def eligibility_agent(state: State, tools: ToolClient) -> tuple[Finding, list[di
         citations=cite(policy),
         recommendations=tips,
         confidence="high" if policy["passages"] else "medium",
+        cause="ELIGIBILITY_EVIDENCE_CHANGED" if tips else "ELIGIBILITY_FAILED",
     ), evidence
 
 
@@ -262,8 +285,15 @@ def document_agent(state: State, tools: ToolClient) -> tuple[Finding, list[dict]
         if read["complete"]
         else "The agreement cannot be accepted yet."
     )
+    cause = "AGREEMENT_INCOMPLETE" if read["missing"] else "AGREEMENT_DIFFERS" if read["differences"] else None
     return Finding(
-        agent="document", headline=headline, details=details, citations=cite(policy), recommendations=tips
+        agent="document",
+        headline=headline,
+        details=details,
+        citations=cite(policy),
+        recommendations=tips,
+        cause=cause or "AGREEMENT_COMPLETE",
+        document={k: read[k] for k in ("fields", "missing", "differences")},
     ), evidence
 
 
@@ -299,6 +329,11 @@ def reconciliation_agent(state: State, tools: ToolClient) -> tuple[Finding, list
     }
     kind = names.get(b["type"], b["type"].lower())
     details = [b["detail"]]
+    cause = {
+        "DUPLICATE_EXTERNAL": "DUPLICATE_LINE",
+        "UNMATCHED_EXTERNAL": "UNKNOWN_LINE",
+        "MISSING_EXTERNAL": "MISSING_LINE",
+    }.get(b["type"], "NOT_ESTABLISHED")
     if b["type"] == "AMOUNT_MISMATCH":
         bank = [Decimal(x["amount"]) for x in s.get("bank", [])]
         sponsor = [Decimal(x["amount"]) for x in s.get("sponsor", [])]
@@ -315,6 +350,7 @@ def reconciliation_agent(state: State, tools: ToolClient) -> tuple[Finding, list
             action, label = "SPONSOR_CORRECTION", "Ask the sponsor for a corrected line, then propose the correction"
         else:
             details.append("The bank differs too, so treat this as a cash break.")
+            cause = "CASH_BREAK"
             action, label = "ESCALATE", "Escalate to the finance controller today"
     elif b["type"] in ("DUPLICATE_EXTERNAL", "UNMATCHED_EXTERNAL"):
         action, label = "DISCARD_EXTERNAL", "Confirm with the sender, then propose discarding the extra line"
@@ -347,6 +383,7 @@ def reconciliation_agent(state: State, tools: ToolClient) -> tuple[Finding, list
         citations=cite(policy),
         recommendations=tips,
         confidence="high" if policy["passages"] else "medium",
+        cause=cause,
     ), evidence
 
 
@@ -480,6 +517,8 @@ def build(tools: ToolClient, model: Model, checkpointer: Any):
             "removed": removed,
             "result": {
                 "answer": " ".join(kept) or "The evidence does not support an answer.",
+                "cause": next((f.cause for f in findings if f.cause), None),
+                "document": next((f.document for f in findings if f.document), None),
                 "confidence": min((f.confidence for f in useful), key=order.index),
                 "findings": state["findings"],
                 "recommendations": [r.model_dump() for f in findings for r in f.recommendations],
