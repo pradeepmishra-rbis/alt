@@ -1,0 +1,96 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults: { run: { working-directory: backend } }
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env: { POSTGRES_PASSWORD: postgres }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: uv sync --frozen --all-extras
+      - run: uv run ruff check . && uv run ruff format --check .
+      - run: uv run mypy src
+      - name: Module boundaries
+        run: uv run lint-imports
+      - name: Reference documents match the code
+        run: uv run python scripts/generate_docs.py && git diff --exit-code ../docs
+      - run: uv run pytest -n 4 --junitxml=results.xml
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: backend-tests, path: backend/results.xml }
+
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults: { run: { working-directory: web } }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 22, cache: npm, cache-dependency-path: web/package-lock.json }
+      - run: npm ci
+      - run: npx next typegen && npm run typecheck
+      - run: npm run lint
+      - run: npm test
+
+  dependencies:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Python packages with known vulnerabilities
+        working-directory: backend
+        run: |
+          uv export --quiet --no-hashes --no-emit-project --all-extras --no-dev -o /tmp/requirements.txt
+          uv run pip-audit -r /tmp/requirements.txt --no-deps --disable-pip
+      - name: Node packages with known vulnerabilities
+        working-directory: web
+        run: npm audit --audit-level=high
+
+  infrastructure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Terraform
+        run: |
+          tf() { docker run --rm -v "$PWD/deploy/terraform:/tf" -w /tf hashicorp/terraform:1.17 "$@"; }
+          tf fmt -check -recursive
+          tf init -backend=false -input=false
+          tf validate
+      - name: Alert rules
+        run: docker run --rm -v "$PWD/deploy/observability:/r:ro" --entrypoint promtool prom/prometheus:v3.17.0 check config /r/prometheus.yml
+
+  # The real thing: every container, all six scenarios, then a browser.
+  end-to-end:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 22, cache: npm, cache-dependency-path: web/package-lock.json }
+      - run: docker compose up --build --detach --wait --wait-timeout 600
+      - run: docker compose exec -T api python -m aitp.scenarios
+      - working-directory: web
+        run: npm ci && npx playwright install --with-deps chromium && npm run e2e
+      - if: failure()
+        run: docker compose logs --tail 200
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with: { name: browser-traces, path: web/test-results }

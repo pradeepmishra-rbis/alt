@@ -1,0 +1,153 @@
+[project]
+name = "aitp"
+version = "0.1.0"
+description = "Alternative Investment Transaction Platform (demonstration, synthetic data only)"
+requires-python = ">=3.12"
+dependencies = [
+  "fastapi", "uvicorn[standard]", "pydantic", "pydantic-settings", "sqlalchemy", "alembic",
+  "psycopg[binary,pool]", "pgvector", "redis", "confluent-kafka", "pyjwt[crypto]", "httpx",
+  "python-multipart", "pypdf", "prometheus-client",
+  "opentelemetry-sdk", "opentelemetry-exporter-otlp-proto-http", "opentelemetry-instrumentation-fastapi",
+  "langchain", "langchain-core", "langchain-text-splitters", "langgraph", "langgraph-checkpoint-postgres", "mcp",
+]
+[project.optional-dependencies]
+hosted-llm = ["langchain-anthropic"]
+[dependency-groups]
+dev = ["pytest", "hypothesis", "ruff", "mypy", "import-linter", "pip-audit", "pytest-xdist"]
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+[tool.hatch.build.targets.wheel]
+packages = ["src/aitp"]
+[tool.ruff]
+line-length = 120
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S", "SIM"]
+ignore = ["B008", "S101", "S311"]
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S"]
+"alembic/*" = ["E501", "S608"]
+[tool.mypy]
+python_version = "3.12"
+ignore_missing_imports = true
+check_untyped_defs = true
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.importlinter]
+root_package = "aitp"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Shared platform code knows nothing about the business"
+type = "forbidden"
+source_modules = ["aitp.platform"]
+forbidden_modules = ["aitp.contexts", "aitp.partner", "aitp.api", "aitp.readmodels", "aitp.workflow"]
+
+[[tool.importlinter.contracts]]
+name = "Contexts do not depend on delivery code"
+type = "forbidden"
+source_modules = ["aitp.contexts"]
+forbidden_modules = ["aitp.api", "aitp.readmodels", "aitp.worker", "aitp.mcp_server", "aitp.seed", "aitp.scenarios"]
+
+[[tool.importlinter.contracts]]
+name = "Contexts do not call the web framework or Kafka themselves"
+type = "forbidden"
+source_modules = ["aitp.contexts"]
+forbidden_modules = ["fastapi", "confluent_kafka"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "Contexts at the edge of the map stand alone"
+type = "independence"
+modules = ["aitp.contexts.investor", "aitp.contexts.product", "aitp.contexts.ledger", "aitp.contexts.approval", "aitp.contexts.document"]
+
+[[tool.importlinter.contracts]]
+name = "The transaction core never depends on the assistant"
+type = "forbidden"
+source_modules = [
+  "aitp.contexts.transaction", "aitp.contexts.eligibility", "aitp.contexts.funding", "aitp.contexts.approval",
+  "aitp.contexts.settlement", "aitp.contexts.ledger", "aitp.contexts.position", "aitp.contexts.reconciliation",
+  "aitp.contexts.investor", "aitp.contexts.product", "aitp.contexts.document",
+]
+forbidden_modules = ["aitp.contexts.assistant", "langchain", "langchain_core", "langgraph"]
+
+[[tool.importlinter.contracts]]
+name = "The assistant cannot send commands or post events"
+type = "forbidden"
+source_modules = ["aitp.contexts.assistant"]
+forbidden_modules = ["aitp.platform.events", "aitp.platform.messaging", "aitp.platform.idempotency", "aitp.partner"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "Only investor touches its own tables"
+type = "protected"
+protected_modules = ["aitp.contexts.investor.models"]
+allowed_importers = ["aitp.contexts.investor", "aitp.models"]
+
+[[tool.importlinter.contracts]]
+name = "Only product touches its own tables"
+type = "protected"
+protected_modules = ["aitp.contexts.product.models"]
+allowed_importers = ["aitp.contexts.product", "aitp.models"]
+
+[[tool.importlinter.contracts]]
+name = "Only eligibility touches its own tables"
+type = "protected"
+protected_modules = ["aitp.contexts.eligibility.models"]
+allowed_importers = ["aitp.contexts.eligibility", "aitp.models"]
+
+[[tool.importlinter.contracts]]
+name = "Only transaction touches its own tables"
+type = "protected"
+protected_modules = ["aitp.contexts.transaction.models"]
+allowed_importers = ["aitp.contexts.transaction", "aitp.models"]
+
+[[tool.importlinter.contracts]]
+name = "Only funding touches its own tables"
+type = "protected"
+protected_modules = ["aitp.contexts.funding.models"]
+allowed_importers = ["aitp.contexts.funding", "aitp.models"]
+
+[[tool.importlinter.contracts]]
+name = "Only approval touches its own tables"
+type = "protected"
+protected_modules = ["aitp.contexts.approval.models"]
+allowed_importers = ["aitp.contexts.approval", "aitp.models"]
+
+[[tool.importlinter.contracts]]
+name = "Only settlement touches its own tables"
+type = "protected"
+protected_modules = ["aitp.contexts.settlement.models"]
+allowed_importers = ["aitp.contexts.settlement", "aitp.models"]
+
+[[tool.importlinter.contracts]]
+name = "Only ledger touches its own tables"
+type = "protected"
+protected_modules = ["aitp.contexts.ledger.models"]
+allowed_importers = ["aitp.contexts.ledger", "aitp.models"]
+
+[[tool.importlinter.contracts]]
+name = "Only position touches its own tables"
+type = "protected"
+protected_modules = ["aitp.contexts.position.models"]
+allowed_importers = ["aitp.contexts.position", "aitp.models"]
+
+[[tool.importlinter.contracts]]
+name = "Only reconciliation touches its own tables"
+type = "protected"
+protected_modules = ["aitp.contexts.reconciliation.models"]
+allowed_importers = ["aitp.contexts.reconciliation", "aitp.models"]
+
+[[tool.importlinter.contracts]]
+name = "Only document touches its own tables"
+type = "protected"
+protected_modules = ["aitp.contexts.document.models"]
+allowed_importers = ["aitp.contexts.document", "aitp.models"]
+
+[[tool.importlinter.contracts]]
+name = "Only assistant touches its own tables"
+type = "protected"
+protected_modules = ["aitp.contexts.assistant.models"]
+allowed_importers = ["aitp.contexts.assistant", "aitp.models"]

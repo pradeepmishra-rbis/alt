@@ -1,0 +1,158 @@
+# The whole demonstration: `docker compose up --build --wait`, then http://localhost:3000
+# Every password here is a local default. Override them in .env (see .env.example).
+name: aitp
+
+x-backend: &backend
+  image: aitp-backend
+  build: ./backend
+  environment: &settings
+    AITP_ENVIRONMENT: local
+    AITP_OWNER_DATABASE_URL: postgresql+psycopg://postgres:${POSTGRES_PASSWORD:-postgres}@postgres:5432/aitp
+    AITP_APP_DATABASE_URL: postgresql+psycopg://aitp_app:${APP_DB_PASSWORD:-aitp_app}@postgres:5432/aitp
+    AITP_LEDGER_DATABASE_URL: postgresql+psycopg://aitp_ledger:${LEDGER_DB_PASSWORD:-aitp_ledger}@postgres:5432/aitp
+    AITP_REDIS_URL: redis://redis:6379/0
+    AITP_KAFKA_BOOTSTRAP: redpanda:9092
+    AITP_OIDC_ISSUER: http://identity:8090
+    AITP_OIDC_JWKS_URL: http://identity:8090/jwks
+    AITP_SPONSOR_URL: http://sponsor:8092
+    AITP_SPONSOR_CLIENT_SECRET: ${SPONSOR_CLIENT_SECRET:-local-demo-only}
+    AITP_PARTNER_CLIENT_SECRET: ${PARTNER_CLIENT_SECRET:-local-demo-only}
+    AITP_API_PUBLIC_URL: http://api:8000
+    AITP_MCP_URL: http://mcp:8091/mcp
+    AITP_LLM_MODEL: ${AITP_LLM_MODEL:-}
+    ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    AITP_OTEL_ENDPOINT: ${AITP_OTEL_ENDPOINT:-}
+    SPONSOR_PLATFORM_URL: http://api:8000
+    SPONSOR_IDENTITY_URL: http://identity:8090
+  restart: unless-stopped
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: aitp
+    volumes: [postgres:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "aitp"]
+      interval: 3s
+      retries: 30
+
+  redis:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 3s, retries: 20 }
+
+  redpanda:
+    image: redpandadata/redpanda:v26.3.2
+    command:
+      - redpanda
+      - start
+      - --mode=dev-container
+      - --smp=1
+      - --memory=512M
+      - --kafka-addr=PLAINTEXT://0.0.0.0:9092
+      - --advertise-kafka-addr=PLAINTEXT://redpanda:9092
+    volumes: [redpanda:/var/lib/redpanda/data]
+    healthcheck:
+      test: ["CMD-SHELL", "rpk cluster health | grep -q 'Healthy:.*true'"]
+      interval: 3s
+      retries: 40
+
+  # Creates the schema, loads the synthetic data, then exits. Safe to run again.
+  setup:
+    <<: *backend
+    restart: "no"
+    command: ["sh", "-c", "python -m aitp.migrate && python -m aitp.seed"]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  identity:
+    <<: *backend
+    command: ["uvicorn", "aitp.demo_idp:app", "--host", "0.0.0.0", "--port", "8090", "--no-access-log"]
+    healthcheck: &probe
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/health')"]
+      interval: 5s
+      retries: 20
+
+  sponsor:
+    <<: *backend
+    command: ["uvicorn", "aitp.sponsor_sim:app", "--host", "0.0.0.0", "--port", "8092", "--no-access-log"]
+    healthcheck:
+      <<: *probe
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8092/health')"]
+
+  mcp:
+    <<: *backend
+    command: ["python", "-m", "aitp.mcp_server"]
+    depends_on:
+      setup: { condition: service_completed_successfully }
+      identity: { condition: service_healthy }
+    healthcheck:
+      <<: *probe
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8091/health')"]
+
+  api:
+    <<: *backend
+    ports: ["127.0.0.1:${API_PORT:-8000}:8000"]
+    depends_on:
+      setup: { condition: service_completed_successfully }
+      identity: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      mcp: { condition: service_healthy }
+    healthcheck:
+      <<: *probe
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ready')"]
+
+  worker:
+    <<: *backend
+    command: ["python", "-m", "aitp.worker"]
+    volumes: ["sftp:/app/var/sftp"]
+    depends_on:
+      setup: { condition: service_completed_successfully }
+      redpanda: { condition: service_healthy }
+      sponsor: { condition: service_healthy }
+      identity: { condition: service_healthy }
+    healthcheck:
+      <<: *probe
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9100/metrics')"]
+
+  web:
+    image: aitp-web
+    build: ./web
+    environment:
+      AITP_API_URL: http://api:8000
+      AITP_IDENTITY_URL: http://identity:8090
+    ports: ["127.0.0.1:${WEB_PORT:-3000}:3000"]
+    restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    depends_on:
+      api: { condition: service_healthy }
+      worker: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/signin').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      retries: 20
+
+  # Optional: docker compose --profile observability up
+  # Set AITP_OTEL_ENDPOINT=http://jaeger:4318/v1/traces to send traces.
+  prometheus:
+    profiles: [observability]
+    image: prom/prometheus:v3.17.0
+    ports: ["127.0.0.1:9090:9090"]
+    volumes: ["./deploy/observability:/etc/prometheus:ro"]
+
+  jaeger:
+    profiles: [observability]
+    image: jaegertracing/jaeger:2.23.0
+    ports: ["127.0.0.1:16686:16686"]
+
+volumes:
+  postgres:
+  redpanda:
+  sftp:

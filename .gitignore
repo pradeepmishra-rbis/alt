@@ -9,7 +9,11 @@ next-env.d.ts
 .pytest_cache/
 .ruff_cache/
 .mypy_cache/
-backend/var/
 .terraform/
 playwright-report/
 test-results/
+backend/results.xml
+backend/var/
+terraform.tfvars
+*.tfstate*
+backend.hcl
